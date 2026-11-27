@@ -44,6 +44,8 @@ end
         p32.stoichiometry, QuadraticLimitation(0.98), p32.assimilation_sign)
     @test_throws MethodError ElectronTransportParameters(0.5f0, 0.85f0, QuadraticLimitation(0.7))
     @test_throws MethodError PrognosticStomata(BallBerry(0.01, 9.0, 1e-6), 600f0, 900f0)
+    @test_throws MethodError ScaledStomatalTarget(BallBerry(0.01, 9.0, 1e-6), 0.5f0)
+    @test_throws MethodError ScaledStomatalTarget(BallBerry(0.01f0, 9.0f0, 1f-6), 0.5)
     @test_throws MethodError LeafModel(p32, c.leaf.stomata, c.leaf.oxygen)
     @test_throws MethodError C3TemperatureResponse(p32.temperature.vcmax, p.temperature.jmax,
         p32.temperature.respiration, p32.temperature.kc, p32.temperature.ko, p32.temperature.gamma_star)
@@ -94,6 +96,23 @@ end
         @test_throws ArgumentError CytochromeElectronParameters(x, 0.9, SerialLimitation())
     end
     for seed in (1.0, -1.0)
+        bb0 = BallBerry(0.01, 9.0, 1e-6)
+        drv0 = StomatalDrivers(10.0, 38.0, 1e5, 0.7, 1000.0)
+        d0 = SeriesDiffusion(1.0, 0.2, 1.6, 1e6)
+        # Endpoints 0 and 1 are valid regardless of derivative seed; outside [0, 1] gives NaN /
+        # EquilibriumInvalidInput regardless of seed without throwing at construction.
+        @test isfinite(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(0.0, seed)), drv0, d0))
+        @test isfinite(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(1.0, seed)), drv0, d0))
+        @test isnan(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(-1e-12, seed)), drv0, d0))
+        @test isnan(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed)), drv0, d0))
+        @test equilibrium_gas_exchange(leaf.photosynthesis,
+            SteadyStateStomata(ScaledStomatalTarget(bb0, Dual{:t}(-1e-12, seed))),
+            e, o.diffusion, o.solver).status == EquilibriumInvalidInput
+        @test equilibrium_gas_exchange(leaf.photosynthesis,
+            SteadyStateStomata(ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed))),
+            e, o.diffusion, o.solver).status == EquilibriumInvalidInput
+    end
+    for seed in (1.0, -1.0)
         tie = colimit(Dual{:t}(1.0, seed), Dual{:t}(1.0, 2seed), MinimumLimitation())
         @test ForwardDiff.partials(tie)[1] == seed        # first capacity at a tie
         bb = BallBerry(0.01, 9.0, 1e-6)
@@ -118,10 +137,17 @@ end
         @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(medlyn), bad_env,
             c.diffusion, c.solver).status == EquilibriumInvalidInput
         @test isnan(quenching_rate(SaturationQuenching(FT(5), FT(2), FT(10)), FT(-0.1)))
-        # Per-leaf quantities store any value; their entry points return NaN.
+        # Per-leaf quantities store any value; their entry points return NaN / EquilibriumInvalidInput.
         @test SeriesDiffusion{FT}(-1.0, -1.0, 0.0, 1e6) isa SeriesDiffusion{FT}
         @test WaterVaporDiffusion(FT(-1)) isa WaterVaporDiffusion{FT}
         @test StomatalState(FT(-1)) isa StomatalState{FT}
+        for bad_s in (FT(-0.01), FT(1.01), FT(NaN))
+            st_bad = ScaledStomatalTarget(medlyn, bad_s)
+            @test st_bad isa ScaledStomatalTarget{typeof(medlyn),FT}
+            @test isnan(target_conductance(st_bad, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, 1200.0), c.diffusion))
+            @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(st_bad), c.gas,
+                c.diffusion, c.solver).status == EquilibriumInvalidInput
+        end
         # Fixed parameters are validated on the host.
         @test_throws ArgumentError Medlyn{FT}(0.01, 126.5, 1e-6, -1.0)
         @test_throws ArgumentError Medlyn{FT}(0.01, 126.5, 1e-6, 0.0)
@@ -152,6 +178,7 @@ end
         OxygenScaledCompensationPoint(gamma, 21000.0)
     target = BallBerry(0.01, 9.0, 1e-6)
     @test SteadyStateStomata(; target) === SteadyStateStomata(target)
+    @test ScaledStomatalTarget(; target, scale = 0.5) === ScaledStomatalTarget(target, 0.5)
     @test RateCompetitionResult(; status = FluorescenceLit, boundary_roundoff = false,
         photon_flux = 1.0, photochemical_yield = 0.5, fluorescence_yield = 0.02,
         constitutive_heat_yield = 0.3, regulated_heat_yield = 0.18, photochemical_rate = 4.0,
@@ -181,6 +208,8 @@ closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @a
         bb = c.leaf.stomata.target
         d0 = SteadyStateStomata(BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole))
         shut = SteadyStateStomata(BallBerry{FT}(0.0, 1.0, bb.micromole_to_mole))
+        scaled0 = SteadyStateStomata(ScaledStomatalTarget(BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole), zero(FT)))
+        scaled_half = SteadyStateStomata(ScaledStomatalTarget(bb, FT(0.5)))
         w = WaterVaporDiffusion(FT(1.4))
         for g in (c.gas, LeafPhotosynthesis.GasExchangeEnvironment(c.gas.temperature,
                 ForwardDiff.Dual{:t}(c.gas.absorbed_par, one(FT)), c.gas.ambient_co2, c.gas.oxygen,
@@ -192,6 +221,8 @@ closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @a
                 (leaf_tendencies, (c.leaf, g, closed, d)),
                 (equilibrium_gas_exchange, (p, d0, g, d, solver)),
                 (equilibrium_gas_exchange, (p, shut, g, d, solver)),
+                (equilibrium_gas_exchange, (p, scaled0, g, d, solver)),
+                (equilibrium_gas_exchange, (p, scaled_half, g, d, solver)),
                 (transpiration_sensitivity, (w, closed, g.vpd, g.pressure)),
             )
             for (f, args) in calls

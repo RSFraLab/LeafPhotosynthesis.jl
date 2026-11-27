@@ -128,19 +128,21 @@ two classes:
   through the validity predicates of the entry points: `LeafEnvironment`,
   `GasExchangeEnvironment`, `StomatalState`, `StomatalDrivers`, the excitations,
   `SeriesDiffusion` and `WaterVaporDiffusion` (conductances vary with wind and leaf size),
+  `ScaledStomatalTarget` (its `scale` is a per-leaf, per-step hydraulic stress factor `β`;
+  wrapping a non-linear target or mismatched precision is still a static `MethodError`),
   the rate bundles `C3Rates` and `CytochromeRates`, the input bundles `OxygenFluxInputs`,
   `PSIIFluxInputs` and `CoupledPhotosystemInputs`, and the result structs.
 - *Fixed parameters*, built once on the host, may reject invalid values in their
   constructor with an `ArgumentError`: temperature laws and bundles, electron-transport
   and Cytochrome parameters, stoichiometries, limitations, compensation-point laws,
-  stomatal targets and models, oxygen exchange, solver settings, fluorescence models and
-  quenching laws, rate parameters of the photosystems, state-transition rules, PAM
+  fixed stomatal targets and models, oxygen exchange, solver settings, fluorescence models
+  and quenching laws, rate parameters of the photosystems, state-transition rules, PAM
   observers, and the composite models. Validation that needs forcing (rates at a
   temperature, ATP balance at an O₂) stays in the entry points' predicates.
-  `BallBerry` and `Medlyn` stay in this class: a target is set once per leaf type on the
-  host, so an invalid slope or minimum conductance is reported where it is entered
-  instead of as `NaN` stomatal outputs many steps later. (A per-leaf target built inside a
-  kernel works as long as its values are valid.)
+  `BallBerry` and `Medlyn` stay in this class: a target's slope and minimum conductance are
+  set once per leaf type on the host, so an invalid slope or minimum conductance is reported
+  where it is entered instead of as `NaN` stomatal outputs many steps later. (A per-leaf
+  `BallBerry` or `Medlyn` built inside a kernel works as long as its values are valid.)
 
 Scalar kernels should work in ClimaCore broadcasts and standalone GPU kernels.
 Device selection and array layouts belong to adapters/callers. CUDA and Metal support

@@ -37,8 +37,28 @@ VPD (Medlyn); each law checks only the humidity driver it reads, and the other m
 Conductance is mol H₂O m⁻² leaf s⁻¹. The Medlyn slope uses Pa^½, not kPa^½. The Medlyn
 H₂O/CO₂ ratio is not a parameter of `Medlyn`: `target_conductance(target, drivers, diffusion)`
 reads it from the leaf's `SeriesDiffusion`, so the stomatal law and the diffusion path cannot
-disagree. Invalid target parameters throw an `ArgumentError` when the target is constructed
-(they are fixed parameters, set once on the host); invalid drivers give `NaN`.
+disagree. `ScaledStomatalTarget(target, scale)` wraps any linear target law
+(`AbstractLinearStomatalTarget`: `BallBerry`, `Medlyn`, or another `ScaledStomatalTarget`)
+to scale its assimilation-coupled `gain` [Pa mol H₂O (μmol CO₂)⁻¹] by the dimensionless
+factor `scale = β ∈ [0, 1]` (representing, for example, a hydraulic water-stress factor):
+`g = g₀ + β · gain · max(A_n, 0) / C_s`, where `gain` includes the unit factor `u⁻¹` and
+pressure `P` converting `χ_s = C_s / P` to `C_s`. Its domain requires that the unscaled
+`gain` times the assimilation rate `max(A_n, 0)` (the product the law forms, in the law's
+units) be finite: inside that domain, `β` multiplies `gain` in one shared expression used by
+both `target_conductance` and `equilibrium_gas_exchange`, a plain floating-point `β = 1` is
+bitwise identical to `target` at both entry points (a `β` carried as a `Dual`, even with
+zero tangent, takes the package's dual-number solve path, whose primal may differ in the
+last bits), `β = 0` returns `g₀`, and derivatives with respect to `β` (including at a seeded
+zero) follow the linear law. Outside that domain, derivatives are unspecified, an exact zero
+primal `β` still returns `g₀` at both entry points (for valid drivers and diffusion), and a
+non-finite scaled `gain` yields `NaN` in `target_conductance` / `stomatal_tendency` /
+`leaf_tendencies` and `EquilibriumInvalidInput` in `equilibrium_gas_exchange`, so the direct
+target and the solver never disagree. Humidity and diffusivity-ratio validation delegate to
+`target`. Invalid `BallBerry` or `Medlyn` parameters throw an `ArgumentError` when
+constructed (they are fixed parameters, set once on the host). Because `scale` (hydraulic
+`β`) varies per leaf and per step, `ScaledStomatalTarget` stores any continuous scalar
+without throwing; invalid scales outside `[0, 1]`, like invalid drivers, yield `NaN` (or
+`EquilibriumInvalidInput` in the equilibrium solver).
 Each law has an explicit minimum conductance; negative assimilation contributes
 zero to its light-dependent opening term without clipping the carbon flux itself.
 

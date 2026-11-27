@@ -4,7 +4,8 @@ CurrentModule = LeafPhotosynthesis
 
 # Stomatal Conductance, Gas Diffusion, Equilibrium & Oxygen
 
-Gas-exchange components separate stomatal target laws (`BallBerry`, `Medlyn`) and
+Gas-exchange components separate stomatal target laws (`BallBerry`, `Medlyn`,
+`ScaledStomatalTarget`) and
 time-evolution semantics (`SteadyStateStomata`, `PrognosticStomata`,
 `NoStomatalDynamics`) from boundary+stomatal series diffusion (`SeriesDiffusion`,
 `WaterVaporDiffusion`), safeguarded scalar ``A\text{–}C_i\text{–}g_{sw}``
@@ -19,8 +20,10 @@ Walkthroughs: [Core exchange](../core_exchange.md), [Equilibrium & sensitivities
 
 ```@docs
 LeafPhotosynthesis.AbstractStomatalTarget
+LeafPhotosynthesis.AbstractLinearStomatalTarget
 BallBerry
 Medlyn
+ScaledStomatalTarget
 LeafPhotosynthesis.AbstractStomatalModel
 SteadyStateStomata
 PrognosticStomata

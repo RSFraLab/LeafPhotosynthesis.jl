@@ -184,25 +184,12 @@ EquilibriumSolution(
 @inline is_valid(s::EquilibriumSolution) =
     s.status == EquilibriumConverged || s.status == EquilibriumStomataClosed
 
-# These two target laws have g_sw = g0 + gain * max(A,0) / Cs. More general
-# optimality laws must provide their own residual/closure, not pretend to be linear.
-# Medlyn's H₂O/CO₂ ratio is the diffusion path's `diffusivity_ratio`.
-@inline equilibrium_coefficients(p::BallBerry, env, d) =
-    (p.minimum_conductance, p.slope * env.relative_humidity * p.micromole_to_mole * env.pressure)
-@inline equilibrium_coefficients(p::Medlyn, env, d) =
-    (
-        p.minimum_conductance,
-        d.diffusivity_ratio *
-        (one(env.vpd) + p.slope / sqrt(primal_max(env.vpd, p.vpd_floor))) *
-        p.micromole_to_mole * env.pressure,
-    )
-
 # Domain of the solver inputs; `g0` is the target's minimum conductance. The humidity
 # driver is checked per law (`valid_humidity`): the one the target does not read may be NaN.
 @inline valid_equilibrium_inputs(env, d, target, g0) =
     valid_site(env) && is_nonnegative(env.absorbed_par) && is_positive(env.pressure) &&
-    valid_humidity(target, env.relative_humidity, env.vpd) && valid_diffusion(d) &&
-    is_nonnegative(g0)
+    valid_stomatal_target(target) && valid_humidity(target, env.relative_humidity, env.vpd) &&
+    valid_diffusion(d) && is_nonnegative(g0)
 
 # The invalid solution has the shape of a valid one: the model's electron diagnostics are
 # evaluated (at any CO₂) only for their names and types.
@@ -230,7 +217,7 @@ end
         return (; residual, derivative = -one(co2) - slope * conversion * resistance,
             assimilation, gs = oftype(residual, g0), surface, resistance = oftype(residual, resistance), physical = false)
     end
-    if exceeds(assimilation, zero(assimilation))
+    if exceeds(assimilation, zero(assimilation)) && !exact_zero_scalar(gain)
         gs = g0 + gain * assimilation / surface
         dgs = gain * slope * env.ambient_co2 / surface^2
     else
@@ -308,7 +295,8 @@ end
 
 Solve coupled steady-state C3 assimilation ([`C3Photosynthesis`](@ref) or
 [`CytochromePhotosynthesis`](@ref)), series CO₂ diffusion, and Ball–Berry or Medlyn
-stomatal conductance at prescribed leaf temperature and humidity.
+stomatal conductance (optionally gain-scaled with [`ScaledStomatalTarget`](@ref)) at
+prescribed leaf temperature and humidity.
 
 `biochemical_co2` (`Cc`) is solved inside a physics-derived bracket while
 `intercellular_co2` (`Ci`) and `surface_co2` (`Cs`) are reconstructed from
@@ -325,11 +313,13 @@ for ``g_0 > 0`` and so does not jump when a fitted `g₀` approaches zero:
 - if net assimilation is negative at every CO₂ (darkness, or light below the light
   compensation point), no steady state exists: `EquilibriumInvalidBracket`, `NaN` fields;
 - otherwise the model's CO₂ compensation point Γ (respiration included) exists. If
-  ``C_a - Γ > (P / u)\\, r\\, C_a / \\mathrm{gain}``, stomata are open at the solution, which is
-  the root in ``(Γ, C_a)`` found as for ``g_0 > 0`` (`EquilibriumConverged`);
-- otherwise the solution is the closed-stomata limit: stomatal and total conductance zero,
-  net assimilation zero to the flux tolerance and `biochemical_co2 = Γ`
-  (`EquilibriumStomataClosed`, valid). This includes ambient CO₂ at or below Γ.
+  ``\\mathrm{gain} > 0`` and ``C_a - Γ > (P / u)\\, r\\, C_a / \\mathrm{gain}``, stomata are
+  open at the solution, which is the root in ``(Γ, C_a)`` found as for ``g_0 > 0``
+  (`EquilibriumConverged`);
+- otherwise (including zero gain, e.g. `ScaledStomatalTarget(target, 0.0)`, or ambient CO₂
+  at or below Γ) the solution is the closed-stomata limit: stomatal and total conductance
+  zero, net assimilation zero to the flux tolerance and `biochemical_co2 = Γ`
+  (`EquilibriumStomataClosed`, valid).
 
 `initial_co2` [Pa] warm-starts the iteration, typically from the previous time step's
 `biochemical_co2`. It is `nothing` (start at the midpoint of the CO₂ bracket) or a scalar of
@@ -345,7 +335,12 @@ The humidity driver of the environment is checked per law: Ball–Berry needs a 
 humidity in `[0, 1]` and ignores the VPD, Medlyn needs a finite VPD and ignores the relative
 humidity (the unused one may be `NaN`). The H₂O/CO₂ ratio of [`Medlyn`](@ref) is
 `diffusion.diffusivity_ratio`, the same value that converts stomatal H₂O conductance to CO₂
-conductance in the diffusion path.
+conductance in the diffusion path. For [`ScaledStomatalTarget`](@ref), the domain requires
+that the unscaled `gain` times ``\\max(A_n, 0)`` (the product the law forms, in the law's
+units) be finite; a non-finite `gain` (for an unwrapped target or a `ScaledStomatalTarget`
+with nonzero scale) returns `EquilibriumInvalidInput`, whereas a `ScaledStomatalTarget`
+with an exact zero primal scale sets `gain = 0` and solves at `g₀` (or
+`EquilibriumStomataClosed` when `g₀ = 0`).
 """
 function equilibrium_gas_exchange(
     p::AbstractC3Photosynthesis,
@@ -359,11 +354,11 @@ function equilibrium_gas_exchange(
     require_compatible(equilibrium_gas_exchange, p, stomata, env, d, solver, excitation, initial_co2)
     continuous_or_nothing(initial_co2) ||
         throw(MethodError(equilibrium_gas_exchange, (p, stomata, env, d, solver, excitation, initial_co2)))
-    g0, gain = equilibrium_coefficients(stomata.target, env, d)
+    g0, gain = stomatal_target_coefficients(stomata.target, env, d)
     r, electrons, supply = light_supply(p, env, excitation)
     OutFT = working_type(p, stomata, env, d, solver, excitation)
     valid_equilibrium_inputs(env, d, stomata.target, g0) && valid_excitation(excitation, env.absorbed_par) &&
-        is_finite(gain) && valid_equilibrium_biochemistry(p, r) && is_nonnegative(electrons) ||
+        is_nonnegative(gain) && valid_equilibrium_biochemistry(p, r) && is_nonnegative(electrons) ||
         return invalid_equilibrium(OutFT, EquilibriumInvalidInput, p, r, supply)
     is_zero(g0) && return zero_minimum_conductance_equilibrium(
         OutFT, p, r, electrons, supply, env, d, gain, solver,
@@ -460,24 +455,97 @@ function zero_minimum_conductance_equilibrium(
     status == EquilibriumConverged || return closed_stomata_result(
         OutFT, gamma, p, r, electrons, supply, env, d, width, iterations, status,
     )
-    open = env.ambient_co2 - gamma - env.pressure / d.mole_to_micromole * d.diffusivity_ratio * env.ambient_co2 / gain
-    if exceeds(open, zero(open))
-        lo, hi = OutFT(gamma_hi), OutFT(env.ambient_co2)
-        ehi = equilibrium_residual(hi, p, r, electrons, env, d, g0, gain)
-        isfinite(ehi.residual) && is_at_most(ehi.residual, zero(OutFT)) ||
-            return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
-        if equilibrium_resolved(ehi, hi, env, d, solver)
-            x_hi = polish_equilibrium_tangent(hi, lo, hi, p, r, electrons, env, d, g0, gain, EquilibriumConverged)
-            return equilibrium_result(OutFT, x_hi, p, r, electrons, supply, env, d, g0, gain, hi - lo, 0, EquilibriumConverged)
+    if is_positive(gain)
+        open = env.ambient_co2 - gamma - env.pressure / d.mole_to_micromole * d.diffusivity_ratio * env.ambient_co2 / gain
+        if exceeds(open, zero(open))
+            lo, hi = OutFT(gamma_hi), OutFT(env.ambient_co2)
+            ehi = equilibrium_residual(hi, p, r, electrons, env, d, g0, gain)
+            isfinite(ehi.residual) && is_at_most(ehi.residual, zero(OutFT)) ||
+                return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
+            if equilibrium_resolved(ehi, hi, env, d, solver)
+                x_hi = polish_equilibrium_tangent(hi, lo, hi, p, r, electrons, env, d, g0, gain, EquilibriumConverged)
+                return equilibrium_result(OutFT, x_hi, p, r, electrons, supply, env, d, g0, gain, hi - lo, 0, EquilibriumConverged)
+            end
+            best_error = ehi.physical ? OutFT(abs(ehi.residual)) : OutFT(Inf)
+            sol = exceeds(hi, lo) ?
+                solve_bracket(OutFT, midpoint(lo, hi), lo, hi, hi, best_error,
+                    p, r, electrons, supply, env, d, g0, gain, solver) :
+                invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
+            sol.status == EquilibriumConverged && return sol
+            if exceeds(hi, lo)
+                elo_base = equilibrium_residual(lo, p, r, electrons, env, d, g0, gain)
+                isfinite(elo_base.residual) && exceeds(elo_base.residual, zero(OutFT)) && return sol
+            end
+            # Fallback only when the base bracket [gamma_hi, Ca] failed to straddle and
+            # converge (e.g. compensation_co2 converged with A_n ≤ 0, leaving a stale upper
+            # bracket hi above an open root just past the critical stomatal gain): tighten
+            # the lower end to just above Γ where A_n > 0 and retry; if no positive-residual
+            # bracket remains, the open root is indistinguishable from Γ (closed-stomata limit).
+            a_g, slope_g = assimilation_and_slope(
+                r, gamma, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+            )
+            # The stale-bracket case requires A_n ≤ 0 at the returned compensation point.
+            exceeds(a_g, zero(a_g)) && return sol
+            upper = exceeds(gamma_hi, gamma) ? primal_min(OutFT(gamma_hi), hi) : hi
+            lo_tight = compensation_upper_bracket(OutFT, gamma, a_g, slope_g, upper, p, r, electrons, env)
+            if exceeds(hi, lo_tight)
+                elo = equilibrium_residual(lo_tight, p, r, electrons, env, d, g0, gain)
+                if isfinite(elo.residual) && exceeds(elo.residual, zero(OutFT))
+                    if equilibrium_resolved(elo, lo_tight, env, d, solver)
+                        x_lo = polish_equilibrium_tangent(lo_tight, lo_tight, hi, p, r, electrons, env, d, g0, gain, EquilibriumConverged)
+                        return equilibrium_result(OutFT, x_lo, p, r, electrons, supply, env, d, g0, gain, hi - lo_tight, 0, EquilibriumConverged)
+                    end
+                    best_t, best_err_t = elo.physical ? (lo_tight, OutFT(abs(elo.residual))) : (hi, best_error)
+                    if ehi.physical && exceeds(best_err_t, abs(ehi.residual))
+                        best_t, best_err_t = hi, OutFT(abs(ehi.residual))
+                    end
+                    return solve_bracket(OutFT, midpoint(lo_tight, hi), lo_tight, hi, best_t, best_err_t,
+                        p, r, electrons, supply, env, d, g0, gain, solver)
+                end
+            end
         end
-        best_error = ehi.physical ? OutFT(abs(ehi.residual)) : OutFT(Inf)
-        return solve_bracket(OutFT, midpoint(lo, hi), lo, hi, hi, best_error,
-            p, r, electrons, supply, env, d, g0, gain, solver)
     end
     gamma_pol = polish_compensation_tangent(gamma, OutFT(r.gamma_star), gamma_hi, p, r, electrons, env)
     return closed_stomata_result(
         OutFT, gamma_pol, p, r, electrons, supply, env, d, width, iterations, EquilibriumStomataClosed,
     )
+end
+
+# Tighten the upper end of the compensation-point bracket so that it lies just above Γ with
+# strictly positive net assimilation (within solver tolerance). Used only as a fallback in
+# `zero_minimum_conductance_equilibrium` when the base bracket `[gamma_hi, Ca]` fails to
+# straddle an open root because `compensation_co2` converged with `A_n ≤ 0` and a stale `hi`.
+@inline function compensation_upper_bracket(
+    ::Type{OutFT}, x, a, slope, hi, p, r, electrons, env,
+) where {OutFT}
+    exceeds(a, zero(a)) && return OutFT(x)
+    PFT = primal_float_type(OutFT)
+    c = primal_scalar(x)
+    hi_p = primal_scalar(hi)
+    has_upper = isfinite(hi_p) && hi_p > c
+    a_p, s_p = primal_scalar(a), primal_scalar(slope)
+    for _ in 1:3
+        (isfinite(a_p) && isfinite(s_p) && s_p > zero(PFT)) || break
+        cand = c - a_p / s_p
+        (isfinite(cand) && cand > c && (!has_upper || cand < hi_p)) || break
+        c = cand
+        a_c, s_c = assimilation_and_slope(
+            r, OutFT(c), env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+        )
+        a_p, s_p = primal_scalar(a_c), primal_scalar(s_c)
+        a_p > zero(PFT) && return OutFT(c)
+    end
+    step = max(eps(c), floatmin(PFT))
+    for _ in 1:64
+        c_try = c + step
+        (isfinite(c_try) && c_try > c && (!has_upper || c_try < hi_p)) || break
+        a_c, _ = assimilation_and_slope(
+            r, OutFT(c_try), env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+        )
+        primal_scalar(a_c) > zero(PFT) && return OutFT(c_try)
+        step += step
+    end
+    return has_upper ? OutFT(hi) : OutFT(x)
 end
 
 # CO₂ compensation point Γ of the model, A_n(Γ) = 0 with respiration included, and the

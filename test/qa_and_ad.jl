@@ -104,6 +104,12 @@ end
         @test_throws ArgumentError CytochromeElectronParameters(0.5, NaN, SerialLimitation())
 
         med_valid = Medlyn(0.01, 4.0, 1e-6, 50.0)
+        # ScaledStomatalTarget is a per-leaf non-throwing input; invalid scales yield NaN at entry points.
+        drv_qa = StomatalDrivers(10.0, 35.0, 101325.0, 0.6, 1200.0)
+        diff_qa = SeriesDiffusion(1.4, 0.2, 1.6, 1e6)
+        for bad_s in (-0.01, 1.01, NaN, Inf)
+            @test isnan(target_conductance(ScaledStomatalTarget(med_valid, bad_s), drv_qa, diff_qa))
+        end
         @test_throws ArgumentError PrognosticStomata(med_valid, 0.0, 600.0)
         @test_throws ArgumentError PrognosticStomata(med_valid, 300.0, -5.0)
         @test_throws ArgumentError PrognosticStomata(med_valid, Inf, 600.0)
@@ -155,6 +161,8 @@ end
             @test_throws MethodError BallBerry{BT}(0.01, 9.0, 1e-6)
             @test_throws MethodError Medlyn(bad, bad, bad, bad)
             @test_throws MethodError Medlyn{BT}(0.01, 4.0, 1e-6, 50.0)
+            @test_throws MethodError ScaledStomatalTarget(med_valid, bad)
+            @test_throws MethodError ScaledStomatalTarget{typeof(med_valid),BT}(med_valid, 0.5)
             @test_throws MethodError PrognosticStomata(med_valid, bad, bad)
             @test_throws MethodError StomatalState(bad)
             @test_throws MethodError StomatalState{BT}(0.2)
@@ -205,6 +213,8 @@ end
         @test_throws MethodError GasExchangeEnvironment(298.15f0, 800.0, 40.0, 21000.0, 101325.0, 0.6, 1200.0)
         @test_throws MethodError PrescribedDualExcitation(300.0f0, 300.0)
         @test_throws MethodError Medlyn(0.01f0, 4.0, 1e-6, 50.0)
+        @test_throws MethodError ScaledStomatalTarget(Medlyn(0.01f0, 4.0f0, 1.0f-6, 50.0f0), 0.5)
+        @test_throws MethodError ScaledStomatalTarget(med_valid, 0.5f0)
         @test_throws MethodError SeriesDiffusion(1.4f0, 0.1, 1.6, 1e6)
         @test_throws MethodError SeriesDiffusion(; boundary_co2 = 1.4f0, mesophyll_co2 = 0.1, diffusivity_ratio = 1.6, mole_to_micromole = 1e6)
         @test_throws MethodError PSIIRateParameters(0.05f0, 0.55, 4.0, 2.0, 0.0)
@@ -317,8 +327,16 @@ end
 
         eq_c3_off = equilibrium_gas_exchange.(c3_steady, gas_off1, diff64, solver64)
         eq_cyto_off = equilibrium_gas_exchange.(cyto_steady, gas_off1, diff64, solver64)
+        c3_scaled = LeafModel(;
+            photosynthesis = c3_prog.photosynthesis,
+            stomata = SteadyStateStomata(ScaledStomatalTarget(c3_prog.stomata.target, 0.5)),
+            oxygen = c3_prog.oxygen,
+        )
+        eq_scaled_off = equilibrium_gas_exchange.(c3_scaled, gas_off1, diff64, solver64)
         @test axes(eq_c3_off) == axes(gas_off1)
+        @test axes(eq_scaled_off) == axes(gas_off1)
         @test collect(eq_c3_off) == equilibrium_gas_exchange.(c3_steady, gas_vec, diff64, solver64)
+        @test collect(eq_scaled_off) == equilibrium_gas_exchange.(c3_scaled, gas_vec, diff64, solver64)
         @test collect(eq_cyto_off) == equilibrium_gas_exchange.(cyto_steady, gas_vec, diff64, solver64)
         @test equilibrium_gas_exchange.(cyto_steady, gas_view, diff64, solver64) ==
               equilibrium_gas_exchange.(cyto_steady, gas_vec[2:2:end], diff64, solver64)
@@ -610,6 +628,234 @@ end
             4.0,
         )
         @test d_med_g1 > 0 && isapprox(d_med_g1, d_med_g1_ref; rtol = 1e-10)
+
+        # ScaledStomatalTarget AD w.r.t. scale β (target_conductance & equilibrium_gas_exchange,
+        # interior and endpoints β = 0, 1, both BallBerry and Medlyn, C3 and Cytochrome, plus g0 = 0).
+        drivers_ad = StomatalDrivers(12.0, 35.0, 101325.0, 0.62, 1350.0)
+        drivers_ad_bf = StomatalDrivers(BigFloat(12), BigFloat(35), BigFloat(101325), BigFloat("0.62"), BigFloat(1350))
+        for (st64, st_bf) in ((med64.target, med_bf.target), (bb64.target, bb_bf.target))
+            for (beta, bf_deriv) in ((0.4, _bigfloat_deriv), (0.0, _bigfloat_right_deriv), (1.0, _bigfloat_left_deriv))
+                dg_db = ForwardDiff.derivative(
+                    b -> target_conductance(ScaledStomatalTarget(st64, b), drivers_ad, diff64),
+                    beta,
+                )
+                dg_db_ref = bf_deriv(
+                    b -> target_conductance(ScaledStomatalTarget(st_bf, b), drivers_ad_bf, diff_bf),
+                    beta,
+                )
+                @test dg_db > 0 && isapprox(dg_db, dg_db_ref; rtol = 1e-12)
+
+                for (pm64, pm_bf) in ((c3_prog.photosynthesis, c3_prog_bf.photosynthesis), (jb64.photo, jb_bf.photo))
+                    dAn_db = ForwardDiff.derivative(
+                        b -> equilibrium_gas_exchange(
+                            pm64,
+                            SteadyStateStomata(ScaledStomatalTarget(st64, b)),
+                            GasExchangeEnvironment(x_eq...),
+                            diff64,
+                            coarse_newton,
+                        ).exchange.net_assimilation,
+                        beta,
+                    )
+                    dAn_db_ref = bf_deriv(
+                        b -> equilibrium_gas_exchange(
+                            pm_bf,
+                            SteadyStateStomata(ScaledStomatalTarget(st_bf, b)),
+                            GasExchangeEnvironment(BigFloat.(x_eq)...),
+                            diff_bf,
+                            tight_bf_solver,
+                        ).exchange.net_assimilation,
+                        beta,
+                    )
+                    @test dAn_db > 0 && isapprox(dAn_db, dAn_db_ref; rtol = 1e-10)
+                end
+            end
+            # Environment gradient with ScaledStomatalTarget under coarse Newton and Bisection.
+            scaled64 = SteadyStateStomata(ScaledStomatalTarget(st64, 0.35))
+            scaled_bf = SteadyStateStomata(ScaledStomatalTarget(st_bf, BigFloat("0.35")))
+            g_sc_ref = _bigfloat_grad(
+                x -> equilibrium_gas_exchange(
+                    c3_prog_bf.photosynthesis, scaled_bf,
+                    GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
+                    diff_bf, tight_bf_solver,
+                ).exchange.net_assimilation,
+                x_eq,
+            )
+            for slv in (coarse_newton, bisect_solver)
+                g_sc = ForwardDiff.gradient(
+                    x -> equilibrium_gas_exchange(
+                        c3_prog.photosynthesis, scaled64,
+                        GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
+                        diff64, slv,
+                    ).exchange.net_assimilation,
+                    x_eq,
+                )
+                @test all(isfinite, g_sc) && isapprox(g_sc, g_sc_ref; rtol = 1e-10, atol = 1e-12)
+            end
+        end
+        # Zero minimum conductance with β = 0 lies on the closed-stomata plateau: finite zero derivative.
+        for base0 in (BallBerry(0.0, 9.0, 1e-6), Medlyn(0.0, 4.0, 1e-6, 50.0))
+            d_closed = ForwardDiff.derivative(
+                b -> equilibrium_gas_exchange(
+                    c3_prog.photosynthesis,
+                    SteadyStateStomata(ScaledStomatalTarget(base0, b)),
+                    GasExchangeEnvironment(x_eq...),
+                    diff64,
+                    coarse_newton,
+                ).stomatal_conductance,
+                0.0,
+            )
+            @test d_closed === 0.0
+        end
+
+        # BigFloat Hessian regression test: core Ball-Berry fixture at β = 0.4 with Bisection
+        # and SafeguardedNewton (nested BigFloat Duals must stay finite through tangent polishing;
+        # ∂²A/∂β² must match the 256-bit centered finite difference ≈ -10.27364967).
+        p_bf_core = read_bonan_parameters(BigFloat, parameter_path)
+        s_bf_core = read_bonan_parameters(BigFloat, joinpath(EXAMPLES, "parameters", "core_exchange.toml"))
+        leaf_bf_core, d_bf_core = core_leaf(BigFloat, p_bf_core, s_bf_core)
+        env_bf_core = core_environment(BigFloat, p_bf_core, s_bf_core)
+        bb_bf_core = leaf_bf_core.stomata.target
+        md_bf_core = Medlyn{BigFloat}(;
+            minimum_conductance = s_bf_core["stomata"]["minimum_conductance"],
+            slope = s_bf_core["stomata"]["medlyn_slope"],
+            micromole_to_mole = s_bf_core["stomata"]["micromole_to_mole"],
+            vpd_floor = s_bf_core["stomata"]["vpd_floor"],
+        )
+        bis_bf_core = EquilibriumSolver(Bisection(), BigFloat("1e-30"), BigFloat("1e-30"),
+            BigFloat("1e-30"), BigFloat("1e-30"), 200)
+        newt_bf_core = EquilibriumSolver(SafeguardedNewton(4), BigFloat("1e-30"), BigFloat("1e-30"),
+            BigFloat("1e-30"), BigFloat("1e-30"), 200)
+        b_hess = BigFloat("0.4")
+        h_hess = BigFloat("1e-14")
+        for (tgt_bf, expected_bb) in ((bb_bf_core, true), (md_bf_core, false))
+            f_ref_bf(b) = equilibrium_gas_exchange(
+                leaf_bf_core.photosynthesis,
+                SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b)),
+                env_bf_core,
+                d_bf_core,
+                newt_bf_core,
+            ).exchange.net_assimilation
+            d2_fd = (f_ref_bf(b_hess + h_hess) - 2 * f_ref_bf(b_hess) + f_ref_bf(b_hess - h_hess)) / h_hess^2
+            if expected_bb
+                @test isapprox(Float64(d2_fd), -10.27364967; rtol = 1e-7)
+            end
+            for slv_bf in (bis_bf_core, newt_bf_core)
+                f_slv_bf(b) = equilibrium_gas_exchange(
+                    leaf_bf_core.photosynthesis,
+                    SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b)),
+                    env_bf_core,
+                    d_bf_core,
+                    slv_bf,
+                ).exchange.net_assimilation
+                d2_ad = ForwardDiff.derivative(x -> ForwardDiff.derivative(f_slv_bf, x), b_hess)
+                @test isfinite(d2_ad)
+                @test isapprox(d2_ad, d2_fd; rtol = 1e-10)
+            end
+        end
+
+        # In-domain seeded zero Dual(0, 1) and seeded unit Dual(1, 1) AD checks in Float32 & Float64
+        # (both BallBerry and Medlyn, direct target and equilibrium with Newton and Bisection), plus
+        # outside-domain primal contract with seeded Dual scales.
+        for FT in (Float32, Float64)
+            p_ad = read_bonan_parameters(FT, parameter_path)
+            s_ad = read_bonan_parameters(FT, joinpath(EXAMPLES, "parameters", "core_exchange.toml"))
+            leaf_ad, d_ad = core_leaf(FT, p_ad, s_ad)
+            env_ad = core_environment(FT, p_ad, s_ad)
+            slv_ad = core_solver(FT, s_ad)
+            bis_ad = core_solver(FT, s_ad; method = Bisection())
+            bb_ad = leaf_ad.stomata.target
+            md_ad = Medlyn{FT}(;
+                minimum_conductance = s_ad["stomata"]["minimum_conductance"],
+                slope = s_ad["stomata"]["medlyn_slope"],
+                micromole_to_mole = s_ad["stomata"]["micromole_to_mole"],
+                vpd_floor = s_ad["stomata"]["vpd_floor"],
+            )
+            drv_ad = StomatalDrivers{FT}(FT(12.0), FT(35.0), env_ad.pressure, env_ad.relative_humidity, env_ad.vpd)
+            drv_ad_bf = StomatalDrivers(BigFloat(drv_ad.assimilation), BigFloat(drv_ad.surface_co2),
+                BigFloat(drv_ad.pressure), BigFloat(drv_ad.relative_humidity), BigFloat(drv_ad.vpd))
+            beta0 = ForwardDiff.Dual{:s}(zero(FT), one(FT))
+            beta1 = ForwardDiff.Dual{:s}(one(FT), one(FT))
+            bf_beta0 = ForwardDiff.Dual{:s}(big(0.0), big(1.0))
+            bf_beta1 = ForwardDiff.Dual{:s}(big(1.0), big(1.0))
+
+            for (tgt_ft, tgt_bf) in ((bb_ad, bb_bf_core), (md_ad, md_bf_core))
+                g0_ft = tgt_ft.minimum_conductance
+                for (b_ft, b_bf, is_zero_b) in ((beta0, bf_beta0, true), (beta1, bf_beta1, false))
+                    g_d = @inferred target_conductance(ScaledStomatalTarget(tgt_ft, b_ft), drv_ad, d_ad)
+                    g_ref = target_conductance(ScaledStomatalTarget(tgt_bf, b_bf), drv_ad_bf, d_bf_core)
+                    if is_zero_b
+                        @test ForwardDiff.value(g_d) === g0_ft
+                    end
+                    @test isfinite(ForwardDiff.partials(g_d, 1)) && ForwardDiff.partials(g_d, 1) > zero(FT)
+                    @test isapprox(ForwardDiff.partials(g_d, 1), FT(ForwardDiff.partials(g_ref, 1));
+                        rtol = FT === Float32 ? 1e-5 : 1e-12)
+
+                    sol_ref = equilibrium_gas_exchange(leaf_bf_core.photosynthesis,
+                        SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b_bf)),
+                        env_bf_core, d_bf_core, newt_bf_core)
+                    for slv_i in (slv_ad, bis_ad)
+                        sol_d = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                            SteadyStateStomata(ScaledStomatalTarget(tgt_ft, b_ft)), env_ad, d_ad, slv_i)
+                        @test sol_d.status == EquilibriumConverged && is_valid(sol_d)
+                        if is_zero_b
+                            @test ForwardDiff.value(sol_d.stomatal_conductance) === g0_ft
+                        end
+                        rtol_eq = FT === Float32 ? 1e-4 : 1e-10
+                        @test isapprox(ForwardDiff.partials(sol_d.stomatal_conductance, 1),
+                            FT(ForwardDiff.partials(sol_ref.stomatal_conductance, 1)); rtol = rtol_eq)
+                        @test isapprox(ForwardDiff.partials(sol_d.exchange.net_assimilation, 1),
+                            FT(ForwardDiff.partials(sol_ref.exchange.net_assimilation, 1)); rtol = rtol_eq)
+                        @test isapprox(ForwardDiff.partials(sol_d.exchange.biochemical_co2, 1),
+                            FT(ForwardDiff.partials(sol_ref.exchange.biochemical_co2, 1)); rtol = rtol_eq)
+                    end
+                end
+            end
+
+            # Outside-domain primal-only contract with seeded Dual scales (unscaled gain * max(A_n, 0)
+            # overflows):
+            # - Medlyn slope = floatmax(FT) (unscaled gain = Inf): exact zero primal scale Dual(0, 1)
+            #   returns primal g0 at both entry points; nonzero primal scales return NaN / EquilibriumInvalidInput.
+            # - BallBerry slope = 3.062541f38 / 1.6179238213760842e308 (unscaled gain finite, gain * A = Inf):
+            #   primal contract only (no derivative assertion outside the domain).
+            md_ov = Medlyn{FT}(FT(0.01), floatmax(FT), FT(1e-6), one(FT))
+            d_ov = SeriesDiffusion{FT}(one(FT), FT(Inf), FT(1.6), FT(1e6))
+            drv_ov = StomatalDrivers{FT}(FT(10), FT(35), FT(101325), one(FT), one(FT))
+            env_ov = GasExchangeEnvironment(env_ad.temperature, env_ad.absorbed_par, env_ad.ambient_co2,
+                env_ad.oxygen, env_ad.pressure, one(FT), one(FT))
+            g_ov0 = @inferred target_conductance(ScaledStomatalTarget(md_ov, beta0), drv_ov, d_ov)
+            @test ForwardDiff.value(g_ov0) === FT(0.01)
+            for slv_i in (slv_ad, bis_ad)
+                sol_ov0 = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                    SteadyStateStomata(ScaledStomatalTarget(md_ov, beta0)), env_ov, d_ov, slv_i)
+                @test sol_ov0.status == EquilibriumConverged && is_valid(sol_ov0)
+                @test ForwardDiff.value(sol_ov0.stomatal_conductance) === FT(0.01)
+            end
+            for b_nz in (ForwardDiff.Dual{:s}(FT(0.5), one(FT)), beta1)
+                @test isnan(ForwardDiff.value(target_conductance(ScaledStomatalTarget(md_ov, b_nz), drv_ov, d_ov)))
+                sol_ov_nz = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                    SteadyStateStomata(ScaledStomatalTarget(md_ov, b_nz)), env_ov, d_ov, slv_ad)
+                @test sol_ov_nz.status == EquilibriumInvalidInput && !is_valid(sol_ov_nz)
+            end
+            bb_ext_slope = FT === Float32 ? 3.062541f38 : 1.6179238213760842e308
+            bb_ext = BallBerry{FT}(FT(0.01), bb_ext_slope, FT(1e-6))
+            drv_ext = StomatalDrivers{FT}(FT(12), FT(35), env_ov.pressure, one(FT), one(FT))
+            @test ForwardDiff.value(target_conductance(ScaledStomatalTarget(bb_ext, beta0), drv_ext, d_ad)) === FT(0.01)
+            sol_bb_ext0 = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, beta0)), env_ov, d_ad, slv_ad)
+            @test sol_bb_ext0.status == EquilibriumConverged && is_valid(sol_bb_ext0)
+            @test ForwardDiff.value(sol_bb_ext0.stomatal_conductance) === FT(0.01)
+            b_ext = ForwardDiff.Dual{:s}(FT(10) / bb_ext_slope, one(FT))
+            sol_bb_ext_d = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, b_ext)), env_ov, d_ad, slv_ad)
+            sol_bb_ext_p = equilibrium_gas_exchange(leaf_ad.photosynthesis,
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, FT(10) / bb_ext_slope)), env_ov, d_ad, slv_ad)
+            @test sol_bb_ext_d.status == EquilibriumConverged && is_valid(sol_bb_ext_d)
+            @test isapprox(ForwardDiff.value(sol_bb_ext_d.stomatal_conductance), sol_bb_ext_p.stomatal_conductance;
+                rtol = FT === Float32 ? 1e-4 : 1e-10)
+            @test isapprox(ForwardDiff.value(target_conductance(ScaledStomatalTarget(bb_ext, b_ext), drv_ext, d_ad)),
+                target_conductance(ScaledStomatalTarget(bb_ext, FT(10) / bb_ext_slope), drv_ext, d_ad);
+                rtol = 16eps(FT))
+        end
 
         # PrognosticStomata tendency AD at dark/zero uptake
         drivers_zero = StomatalDrivers(0.0, 40.0, 101325.0, 0.65, 1200.0)

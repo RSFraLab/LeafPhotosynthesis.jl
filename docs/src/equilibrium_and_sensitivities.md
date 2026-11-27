@@ -21,8 +21,19 @@ F(Cc) = Ca - Cc - A(Cc) P R / u = 0
 Ci = Cc + A(Cc) P / (u gm)
 ```
 
-`gain` is assembled once from the chosen Ball–Berry/Medlyn law and prescribed
-surface humidity (Ball–Berry) or VPD (Medlyn); each law checks only the driver it reads.
+`gain` [Pa mol H₂O (μmol CO₂)⁻¹] is assembled once from the chosen Ball–Berry/Medlyn law
+(or its gain-scaled `ScaledStomatalTarget(target, scale)` wrapper, which multiplies `gain`
+by the dimensionless factor `scale = β ∈ [0, 1]`, such as a hydraulic water-stress factor)
+and prescribed surface humidity (Ball–Berry) or VPD (Medlyn), including the `u⁻¹ P` factor
+converting leaf-surface mole fraction `χ_s = C_s / P` to `C_s`; each law checks only the
+driver it reads. The unscaled `gain` times `max(A(Cc), 0)` (the product the law forms, in
+the law's units) must be finite: inside that domain the same shared gain definition serves
+both `target_conductance` and the coupled solver (with a plain floating-point `scale = 1`
+bitwise identical to the unwrapped target; a `scale` carried as a `Dual`, even with zero
+tangent, takes the package's dual-number solve path, whose primal may differ in the last
+bits), while outside it derivatives are unspecified, a non-finite scaled `gain` returns
+`EquilibriumInvalidInput` (matching `NaN` from `target_conductance`), and an exact zero
+primal scale sets `gain = 0`.
 The ratio r of the Medlyn gain and of the stomatal resistance r/gs is the one
 `diffusivity_ratio` of the `SeriesDiffusion`. Although commonly called A–Ci iteration, this solver uses
 Cc as its scalar unknown, preserving finite mesophyll resistance. A lower bound
@@ -54,7 +65,8 @@ needs CO₂ storage only when it respires on balance: in darkness, or in light b
 light compensation point, no steady state exists and the solver returns
 `EquilibriumInvalidBracket`. In light the model's CO₂ compensation point Γ (respiration
 included) exists, and the result is the limit `g0 → 0⁺`: the open-stomata root in
-(Γ, Ca) when `Ca − Γ > (P/u) r Ca / gain` (`EquilibriumConverged`), otherwise the
+(Γ, Ca) when `gain > 0` and `Ca − Γ > (P/u) r Ca / gain` (`EquilibriumConverged`),
+otherwise (including zero gain, e.g. `ScaledStomatalTarget(target, 0.0)`) the
 closed-stomata steady state with zero conductance, zero net assimilation and `Cc = Γ`
 (`EquilibriumStomataClosed`, a valid solution). With `g0 = 0` the closed state is a steady
 state whenever Γ exists, so it can coexist with the open root; the solver returns the open

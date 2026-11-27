@@ -23,7 +23,7 @@ export LeafModel, C3Photosynthesis, CytochromePhotosynthesis,
 export LeafEnvironment, GasExchangeEnvironment, StomatalState,
     BroadbandExcitation, PrescribedPSIIExcitation, PrescribedDualExcitation
 
-export BallBerry, Medlyn, SteadyStateStomata, PrognosticStomata, NoStomatalDynamics,
+export BallBerry, Medlyn, ScaledStomatalTarget, SteadyStateStomata, PrognosticStomata, NoStomatalDynamics,
     SeriesDiffusion, WaterVaporDiffusion, CoreOxygenExchange, NoOxygenExchange,
     EquilibriumSolver, Bisection, SafeguardedNewton
 
@@ -46,7 +46,7 @@ export photosynthesize, biochemical_turnover, oxygen_exchange, gas_exchange,
     public AbstractLeafScalar, AbstractPhotosynthesis, AbstractC3Photosynthesis,
         AbstractTemperatureResponse, AbstractColimitation, AbstractAssimilationSign,
         AbstractCompensationPoint, AbstractExcitation, AbstractFluorescence,
-        AbstractQuenching, AbstractStomatalTarget, AbstractStomatalModel,
+        AbstractQuenching, AbstractStomatalTarget, AbstractLinearStomatalTarget, AbstractStomatalModel,
         AbstractOxygenExchange, AbstractLeafDiffusion, AbstractEquilibriumMethod,
         temperature_response, biochemical_rates, compensation_point, C3Rates, CytochromeRates,
         electron_transport, cytochrome_electron_supply, valid_excitation, psii_excitation,

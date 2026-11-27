@@ -1,9 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 ### Added
 
+- `ScaledStomatalTarget(target, scale)` (exported) and `AbstractLinearStomatalTarget`
+  (public supertype of `BallBerry`, `Medlyn`, and `ScaledStomatalTarget`): scales the
+  assimilation-coupled stomatal gain by a dimensionless factor `scale = β ∈ [0, 1]`
+  (`g = g₀ + β · gain · max(A_n, 0) / C_s`, representing e.g. hydraulic water stress) across
+  `target_conductance`, `SteadyStateStomata`, `PrognosticStomata`, `leaf_tendencies`, and
+  `equilibrium_gas_exchange` (including its analytic Newton derivative and `ForwardDiff`
+  tangents). Over its domain (finite unscaled `gain · max(A_n, 0)` in the law's units),
+  `scale` multiplies `gain` in one shared expression for both direct target and solver, a
+  plain floating-point `scale = 1` is bitwise identical to the unwrapped target at both
+  entry points (a `Dual` scale takes the dual-number solve path), and `scale = 0` returns
+  `g₀`; outside that domain an exact zero primal scale returns `g₀` and a non-finite scaled
+  gain returns `NaN` / `EquilibriumInvalidInput` at both entry points. Non-throwing on
+  construction for per-leaf/per-step runtime values (invalid scales return `NaN` /
+  `EquilibriumInvalidInput`) and statically restricted to linear target laws.
 - `LeafPhotosynthesis.detector_level`: the detector level `F / S` of Johnson & Berry (2021,
   Eq. 38) from the PSII and PSI fluorescence yields of any model, so that PSII-only
   formulations can be compared with a measured signal.
@@ -31,6 +45,17 @@
   walkthrough section on connectivity, the PSI weight
   and when the modeled yield falls below the dark level `Fo`. The existing tables are
   unchanged.
+
+### Fixed
+
+- `equilibrium_gas_exchange` with zero minimum conductance (`g0 = 0`) adds a fallback when
+  the base bracket `[gamma_hi, Ca]` fails to straddle and converge (because
+  `compensation_co2` converged with `A_n ≤ 0` and a stale upper bracket `hi`): it tightens
+  the lower end just above `Γ` (where `A_n > 0`) and retries, or falls back to
+  `EquilibriumStomataClosed` when the open root is indistinguishable from `Γ`. Already
+  convergent solves run the unchanged base path. This fixes missed open-stomata roots
+  (`EquilibriumPrecisionLimit`) just above the critical stomatal gain threshold for both
+  scaled and unscaled `g0 = 0` targets.
 
 ## 0.2.0
 

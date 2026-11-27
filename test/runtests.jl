@@ -13,7 +13,7 @@ const TEST_GROUPS = [
     "core_exchange" => ["core_exchange.jl", "closed_stomata_and_domains.jl"],
     "turnover" => ["turnover.jl"],
     "equilibrium" => ["equilibrium.jl", "closed_stomata_batches.jl", "equilibrium_closed_stomata.jl",
-        "stomatal_humidity_and_ratio.jl"],
+        "stomatal_humidity_and_ratio.jl", "scaled_stomatal_target.jl"],
     "oxygen" => ["oxygen_batches.jl", "oxygen_compensation.jl", "oxygen_budget_stoichiometry.jl",
         "oxygen_inputs_form.jl"],
     "fluorescence" => ["fluorescence_batches.jl", "fluorescence.jl", "quenching_domain.jl"],

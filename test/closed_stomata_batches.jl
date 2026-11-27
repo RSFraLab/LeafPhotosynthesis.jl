@@ -27,7 +27,13 @@ function check_closed_stomata_batches(to_device, synchronize)
         d_pressure = to_device([e.pressure for (e, _) in cases])
         dev_water = Array(transpiration_sensitivity.(Ref(WaterVaporDiffusion(FT(1.4))), d_states,
             d_vpd, d_pressure))
-        targets = (BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole), BallBerry{FT}(0.0, 1.0, bb.micromole_to_mole))
+        targets = (
+            BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole),
+            BallBerry{FT}(0.0, 1.0, bb.micromole_to_mole),
+            ScaledStomatalTarget(BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole), zero(FT)),
+            ScaledStomatalTarget(Medlyn{FT}(0.0, 126.49, 1e-6, 1.0), FT(0.5)),
+            ScaledStomatalTarget(Medlyn{FT}(0.01, 126.49, 1e-6, 1.0), FT(NaN)),
+        )
         cpu_eq = [equilibrium_gas_exchange(photo, SteadyStateStomata(t), e, diffusion, solver)
             for t in targets for e in envs]
         dev_eq = vcat((Array(equilibrium_gas_exchange.(Ref(photo), Ref(SteadyStateStomata(t)),

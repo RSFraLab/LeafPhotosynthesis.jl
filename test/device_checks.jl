@@ -48,9 +48,12 @@ function check_core_batches(to_device, synchronize_device, parameter_path)
                 micromole_to_mole = s["micromole_to_mole"], vpd_floor = s["vpd_floor"])
             dynamic_medlyn = PrognosticStomata(; target = medlyn, opening_timescale = s["opening_timescale"],
                 closing_timescale = s["closing_timescale"])
+            dynamic_scaled = PrognosticStomata(; target = ScaledStomatalTarget(medlyn, FT(0.4)),
+                opening_timescale = s["opening_timescale"], closing_timescale = s["closing_timescale"])
             models = (leaf, LeafModel(; photosynthesis = leaf.photosynthesis,
                 stomata = NoStomatalDynamics(), oxygen = NoOxygenExchange()),
-                LeafModel(; photosynthesis = leaf.photosynthesis, stomata = dynamic_medlyn, oxygen = leaf.oxygen))
+                LeafModel(; photosynthesis = leaf.photosynthesis, stomata = dynamic_medlyn, oxygen = leaf.oxygen),
+                LeafModel(; photosynthesis = leaf.photosynthesis, stomata = dynamic_scaled, oxygen = leaf.oxygen))
             for model in models
                 expected = leaf_tendencies.(Ref(model), inputs, states, Ref(diffusion))
                 actual_device = leaf_tendencies.(Ref(model), to_device(inputs), to_device(states), Ref(diffusion))
@@ -84,9 +87,12 @@ function check_equilibrium_batches(to_device, synchronize_device, parameter_path
             env = core_environment(FT, p, settings)
             solver = core_solver(FT, settings)
             s = settings["stomata"]
-            targets = (leaf.stomata.target, Medlyn{FT}(; minimum_conductance = s["minimum_conductance"],
+            medlyn_target = Medlyn{FT}(; minimum_conductance = s["minimum_conductance"],
                 slope = s["medlyn_slope"], micromole_to_mole = s["micromole_to_mole"],
-                vpd_floor = s["vpd_floor"]))
+                vpd_floor = s["vpd_floor"])
+            targets = (leaf.stomata.target, medlyn_target,
+                ScaledStomatalTarget(leaf.stomata.target, FT(0.35)),
+                ScaledStomatalTarget(medlyn_target, FT(0.35)))
             inputs = [GasExchangeEnvironment(env.temperature, light, ca, env.oxygen,
                 env.pressure, env.relative_humidity, vpd) for light in FT.((0, 1, 1500))
                 for ca in FT.((0, 4, 40, 100)) for vpd in FT.((0, 1200, 10000))]
