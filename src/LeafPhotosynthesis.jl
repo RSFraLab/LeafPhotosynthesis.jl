@@ -24,7 +24,7 @@ export LeafEnvironment, GasExchangeEnvironment, StomatalState,
     BroadbandExcitation, PrescribedPSIIExcitation, PrescribedDualExcitation
 
 export BallBerry, Medlyn, ScaledStomatalTarget, SteadyStateStomata, PrognosticStomata, NoStomatalDynamics,
-    SeriesDiffusion, WaterVaporDiffusion, CoreOxygenExchange, NoOxygenExchange,
+    SeriesDiffusion, WaterVaporDiffusion, PrescribedLeafHumidity, CoreOxygenExchange, NoOxygenExchange,
     EquilibriumSolver, Bisection, SafeguardedNewton
 
 export NoFluorescence, RateCompetitionFluorescence, ConstantQuenching, SaturationQuenching,
@@ -53,7 +53,7 @@ export photosynthesize, biochemical_turnover, oxygen_exchange, gas_exchange,
         psi_excitation, cytochrome_cyclic_coefficients, cytochrome_carbon_coefficients,
         psi_to_psii_electron_ratio, colimit, carbon_assimilation,
         carbon_assimilation_derivative, StomatalDrivers, target_conductance,
-        stomatal_tendency, OxygenFluxInputs,
+        stomatal_tendency, leaf_surface_vpd, leaf_surface_relative_humidity, OxygenFluxInputs,
         EquilibriumSolution, EquilibriumStatus, EquilibriumConverged,
         EquilibriumIterationLimit, EquilibriumPrecisionLimit, EquilibriumInvalidInput,
         EquilibriumInvalidBracket, EquilibriumStomataClosed,

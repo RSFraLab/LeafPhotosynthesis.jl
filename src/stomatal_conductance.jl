@@ -311,6 +311,23 @@ PrognosticStomata(target::AbstractStomatalTarget, opening_timescale::Real, closi
     return (g0, S(p.scale * inner_gain))
 end
 
+# Humidity-free uptake coefficients `(g0, alpha)` [mol H₂O m⁻² s⁻¹, Pa mol H₂O (μmol CO₂)⁻¹]
+# for surface-humidity stomatal closures, where `k = alpha * max(A_n, 0) / C_s` multiplies
+# the leaf-surface humidity response `h_s(g_sw)` (Ball–Berry) or `1 + g1 / sqrt(max(D_s, D_min))`
+# (Medlyn). Water stress (`ScaledStomatalTarget`) scales `alpha`, i.e., the whole gain above `g0`.
+@inline stomatal_uptake_coefficients(p::BallBerry, drivers, ::SeriesDiffusion) =
+    (p.minimum_conductance, p.slope * p.micromole_to_mole * drivers.pressure)
+@inline stomatal_uptake_coefficients(p::Medlyn, drivers, diffusion::SeriesDiffusion) =
+    (p.minimum_conductance, diffusion.diffusivity_ratio * p.micromole_to_mole * drivers.pressure)
+@inline function stomatal_uptake_coefficients(p::ScaledStomatalTarget, drivers, diffusion::SeriesDiffusion)
+    g0 = stomatal_minimum_conductance(p.target)
+    S = target_scalar_type(p, drivers, diffusion)
+    exact_zero_scale(p) && return (g0, zero(S))
+    _, inner_alpha = stomatal_uptake_coefficients(p.target, drivers, diffusion)
+    is_zero(p.scale) && !is_finite(inner_alpha) && return (g0, zero(S))
+    return (g0, S(p.scale * inner_alpha))
+end
+
 """
     target_conductance(target, drivers::StomatalDrivers, diffusion::SeriesDiffusion)
     target_conductance(stomatal_model, drivers::StomatalDrivers, diffusion::SeriesDiffusion)

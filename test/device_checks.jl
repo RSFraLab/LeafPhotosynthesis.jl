@@ -136,6 +136,18 @@ function check_equilibrium_batches(to_device, synchronize_device, parameter_path
             end
             w = settings["water"]
             water = WaterVaporDiffusion(w["boundary_water"])
+            for target in targets
+                expected_surf = equilibrium_gas_exchange.(Ref(base), Ref(SteadyStateStomata(target)),
+                    inputs, Ref(diffusion), Ref(water), Ref(solver))
+                actual_surf_dev = equilibrium_gas_exchange.(Ref(base), Ref(SteadyStateStomata(target)),
+                    to_device(inputs), Ref(diffusion), Ref(water), Ref(solver))
+                synchronize_device()
+                actual_surf = Array(actual_surf_dev)
+                @test eltype(actual_surf) == eltype(expected_surf)
+                @test all(r -> is_valid(r) && r.status == EquilibriumConverged, actual_surf)
+                @test all(isapprox(a.stomatal_conductance, e.stomatal_conductance;
+                    atol = 8solver.co2_atol, rtol = 8solver.co2_rtol + 128eps(FT)) for (a, e) in zip(actual_surf, expected_surf))
+            end
             expected_water = transpiration_sensitivity.(Ref(water), states, w["leaf_to_air_vpd"], env.pressure)
             actual_water_device = transpiration_sensitivity.(Ref(water), to_device(states), w["leaf_to_air_vpd"], env.pressure)
             synchronize_device()

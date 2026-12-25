@@ -44,10 +44,24 @@ SeriesDiffusion(fields::Vararg{Real,4}) =
     WaterVaporDiffusion{FT}(boundary_water)
     WaterVaporDiffusion(; boundary_water)
 
-Specify leaf boundary-layer H₂O conductance `boundary_water` [mol H₂O m⁻² leaf s⁻¹]
-(`> 0`; `Inf` removes boundary resistance), kept distinct from CO₂ boundary conductance.
-Like the other diffusion conductances it may vary from leaf to leaf, so any value is stored
-without throwing; [`transpiration_sensitivity`](@ref) returns `NaN` for an invalid one.
+Specify leaf boundary-layer H₂O conductance `boundary_water` (`g_bw` [mol H₂O m⁻² leaf s⁻¹],
+`> 0`; `Inf` removes boundary resistance), kept distinct from CO₂ boundary conductance.
+
+Passed to [`equilibrium_gas_exchange`](@ref) to couple stomatal conductance with leaf-surface
+humidity across the boundary layer in series with the stomata, and to
+[`transpiration_sensitivity`](@ref). Like the other diffusion conductances it may vary from
+leaf to leaf, so any continuous value is stored without throwing; invalid values yield `NaN`
+in [`transpiration_sensitivity`](@ref), [`leaf_surface_vpd`](@ref), and
+[`leaf_surface_relative_humidity`](@ref), and [`EquilibriumInvalidInput`](@ref) in
+[`equilibrium_gas_exchange`](@ref).
+
+# Examples
+```jldoctest
+julia> using LeafPhotosynthesis: leaf_surface_vpd
+
+julia> leaf_surface_vpd(WaterVaporDiffusion(1.0), StomatalState(0.25), 1500.0)
+1200.0
+```
 """
 Base.@kwdef struct WaterVaporDiffusion{FT<:Real} <: AbstractLeafDiffusion
     boundary_water::FT
@@ -56,6 +70,28 @@ Base.@kwdef struct WaterVaporDiffusion{FT<:Real} <: AbstractLeafDiffusion
 end
 WaterVaporDiffusion(fields::Vararg{Real,1}) =
     WaterVaporDiffusion{scalar_type(WaterVaporDiffusion, fields...)}(fields...)
+
+"""
+    PrescribedLeafHumidity()
+
+Select prescribed leaf-surface humidity drivers in [`equilibrium_gas_exchange`](@ref),
+[`leaf_surface_vpd`](@ref), and [`leaf_surface_relative_humidity`](@ref).
+
+Use this boundary rule when `relative_humidity` (`h_s ∈ [0, 1]`) or `vpd` (`D_s` [Pa]) in
+[`GasExchangeEnvironment`](@ref) is already measured or prescribed at the leaf surface (for
+example from gas-exchange chamber data), so no water-vapour boundary-layer solve is applied.
+Pass [`WaterVaporDiffusion`](@ref) instead when the environment supplies leaf-to-air humidity
+outside the boundary layer.
+
+# Examples
+```jldoctest
+julia> using LeafPhotosynthesis: leaf_surface_vpd
+
+julia> leaf_surface_vpd(PrescribedLeafHumidity(), StomatalState(0.25), 1200.0)
+1200.0
+```
+"""
+struct PrescribedLeafHumidity <: AbstractLeafScalar end
 
 """
     StomatalState(conductance)
@@ -82,10 +118,17 @@ StomatalState(fields::Vararg{Real,1}) =
 
 Represent prescribed leaf `temperature` [K], `absorbed_par` [μmol photons m⁻² leaf s⁻¹],
 the ambient CO₂ partial pressure outside the boundary layer (`ambient_co2`, `Ca` [Pa]),
-biochemical-site `oxygen` [Pa], total `pressure` [Pa], and leaf-surface
-`relative_humidity` (`∈ [0, 1]`) and `vpd` [Pa]. Only the stomatal target reads the
-humidity, each law its own driver (Ball–Berry `relative_humidity`, Medlyn `vpd`); the other
-may be `NaN`.
+biochemical-site `oxygen` [Pa], total `pressure` [Pa], `relative_humidity` (`∈ [0, 1]`),
+and `vpd` [Pa].
+
+With [`WaterVaporDiffusion`](@ref) in [`equilibrium_gas_exchange`](@ref), `vpd` is the
+leaf-to-air vapour pressure deficit ``D_a = e_i - e_a`` [Pa] and `relative_humidity` is
+``h_a = e_a / e_i`` outside the boundary layer, where ``e_i`` is saturation vapour pressure
+at leaf temperature and ``e_a`` is ambient vapour pressure. With
+[`PrescribedLeafHumidity`](@ref) (or without a water boundary argument), they are the
+leaf-surface drivers ``D_s`` and ``h_s`` directly. Only the stomatal target reads the
+humidity, each law its own driver ([`BallBerry`](@ref) `relative_humidity`, [`Medlyn`](@ref)
+`vpd`); the other may be `NaN`.
 """
 Base.@kwdef struct GasExchangeEnvironment{FT<:Real} <: AbstractLeafScalar
     temperature::FT
@@ -226,3 +269,114 @@ end
 @inline valid_diffusion(d::SeriesDiffusion) =
     is_positive_or_inf(d.boundary_co2) && is_positive_or_inf(d.mesophyll_co2) &&
     is_positive(d.diffusivity_ratio) && is_positive(d.mole_to_micromole)
+
+# Complementary fractions g_bw / (g_sw + g_bw) and g_sw / (g_sw + g_bw) of steady water
+# transport through stomata and leaf boundary layer in series, evaluated without summing
+# g_sw + g_bw so large conductances cannot overflow.
+@inline function boundary_vapor_fraction(gs, gb)
+    S = typeof(gs + gb)
+    isinf(primal_scalar(gb)) && return one(S)
+    if is_at_most(gs, gb)
+        return S(inv(one(S) + gs / gb))
+    end
+    ratio = gb / gs
+    return S(ratio / (one(S) + ratio))
+end
+
+@inline function stomatal_vapor_fraction(gs, gb)
+    S = typeof(gs + gb)
+    isinf(primal_scalar(gb)) && return zero(S)
+    if is_at_most(gs, gb)
+        ratio = gs / gb
+        return S(ratio / (one(S) + ratio))
+    end
+    return S(inv(one(S) + gb / gs))
+end
+
+"""
+    leaf_surface_vpd(water::WaterVaporDiffusion, state::StomatalState, leaf_to_air_vpd)
+    leaf_surface_vpd(::PrescribedLeafHumidity, state::StomatalState, surface_vpd)
+
+Compute the leaf-surface vapour pressure deficit ``D_s`` [Pa] for stomatal H₂O conductance
+`state.conductance` (`g_sw` [mol H₂O m⁻² leaf s⁻¹]).
+
+For [`WaterVaporDiffusion`](@ref) with boundary-layer H₂O conductance `g_bw`
+[mol H₂O m⁻² leaf s⁻¹] and leaf-to-air deficit ``D_a = e_i - e_a`` [Pa], steady water
+flux through stomata and boundary layer in series gives
+
+```math
+D_s = e_i - e_s = D_a \\frac{g_{bw}}{g_{sw} + g_{bw}},
+```
+
+reducing to ``D_a`` as ``g_{bw} → ∞`` or ``g_{sw} = 0``. For
+[`PrescribedLeafHumidity`](@ref), `surface_vpd` is returned unchanged. Negative deficits
+(dew, ``e_a > e_i``) are finite and preserve their sign. Invalid inputs (non-positive or
+`NaN` `boundary_water`, negative or non-finite `conductance`, or non-finite VPD) return
+`NaN`.
+
+# Examples
+```jldoctest
+julia> using LeafPhotosynthesis: leaf_surface_vpd
+
+julia> leaf_surface_vpd(WaterVaporDiffusion(1.5), StomatalState(0.5), 2000.0)
+1500.0
+```
+"""
+@inline function leaf_surface_vpd(water::WaterVaporDiffusion, state::StomatalState, leaf_to_air_vpd)
+    require_compatible(leaf_surface_vpd, water, state, leaf_to_air_vpd)
+    valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+        is_finite(leaf_to_air_vpd)
+    return checked_result(valid, leaf_to_air_vpd * boundary_vapor_fraction(state.conductance, water.boundary_water))
+end
+@inline function leaf_surface_vpd(::PrescribedLeafHumidity, state::StomatalState, surface_vpd)
+    require_compatible(leaf_surface_vpd, state, surface_vpd)
+    valid = is_nonnegative(state.conductance) && is_finite(surface_vpd)
+    return checked_result(valid, oftype(surface_vpd + state.conductance, surface_vpd))
+end
+
+"""
+    leaf_surface_relative_humidity(water::WaterVaporDiffusion, state::StomatalState,
+        relative_humidity)
+    leaf_surface_relative_humidity(::PrescribedLeafHumidity, state::StomatalState,
+        relative_humidity)
+
+Compute the leaf-surface relative humidity ``h_s = e_s / e_i`` (dimensionless, in `[0, 1]`)
+at stomatal H₂O conductance `state.conductance` (`g_sw` [mol H₂O m⁻² leaf s⁻¹]).
+
+For [`WaterVaporDiffusion`](@ref) with boundary-layer H₂O conductance `g_bw`
+[mol H₂O m⁻² leaf s⁻¹] and air-to-leaf vapour ratio ``h_a = e_a / e_i ∈ [0, 1]``, steady
+series water diffusion gives
+
+```math
+h_s = \\frac{g_{sw} + g_{bw} h_a}{g_{sw} + g_{bw}} = h_a + (1 - h_a)\\frac{g_{sw}}{g_{sw} + g_{bw}},
+```
+
+reducing to ``h_a`` as ``g_{bw} → ∞`` or ``g_{sw} = 0``. For
+[`PrescribedLeafHumidity`](@ref), `relative_humidity` is returned unchanged. Invalid
+inputs (`relative_humidity` outside `[0, 1]`, non-positive or `NaN` `boundary_water`, or
+negative or non-finite `conductance`) return `NaN`.
+
+# Examples
+```jldoctest
+julia> using LeafPhotosynthesis: leaf_surface_relative_humidity
+
+julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.5), StomatalState(0.5), 0.6)
+0.7
+```
+"""
+@inline function leaf_surface_relative_humidity(
+    water::WaterVaporDiffusion, state::StomatalState, relative_humidity,
+)
+    require_compatible(leaf_surface_relative_humidity, water, state, relative_humidity)
+    valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+        is_fraction(relative_humidity)
+    frac = stomatal_vapor_fraction(state.conductance, water.boundary_water)
+    return checked_result(valid, relative_humidity + frac * (one(relative_humidity) - relative_humidity))
+end
+@inline function leaf_surface_relative_humidity(
+    ::PrescribedLeafHumidity, state::StomatalState, relative_humidity,
+)
+    require_compatible(leaf_surface_relative_humidity, state, relative_humidity)
+    valid = is_nonnegative(state.conductance) && is_fraction(relative_humidity)
+    return checked_result(valid, oftype(relative_humidity + state.conductance, relative_humidity))
+end
