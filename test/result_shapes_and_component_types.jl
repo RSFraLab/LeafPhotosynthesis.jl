@@ -24,7 +24,7 @@ end
             @test keys(exchange)[1:length(leaf_result)] == keys(leaf_result)
             @test keys(exchange)[length(leaf_result)+1:end] ==
                 (:surface_co2, :intercellular_co2, :biochemical_co2, :conductance, :diffusion_residual)
-            sol = equilibrium_gas_exchange(leaf, env, case.diffusion, case.solver)
+            sol = equilibrium_gas_exchange(leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
             @test sol.status == EquilibriumConverged
             @test keys(sol.exchange) == keys(exchange)
             @test sol.exchange isa NamedTuple && all(x -> x isa FT, values(sol.exchange))
@@ -34,7 +34,7 @@ end
                 sol.exchange.biochemical_co2, env.oxygen))
             @test NamedTuple{keys(leaf_result)}(sol.exchange) == at_solution
             # An invalid solution has the same type, with NaN in every exchange field.
-            bad = equilibrium_gas_exchange(leaf, at_ambient(env, FT(NaN)), case.diffusion, case.solver)
+            bad = equilibrium_gas_exchange(leaf, at_ambient(env, FT(NaN)), case.diffusion, PrescribedLeafHumidity(), case.solver)
             @test typeof(bad) == typeof(sol)
             @test bad.status == EquilibriumInvalidInput && all(isnan, values(bad.exchange))
             # A solution is accepted as a reused exchange, through its `exchange`.
@@ -78,11 +78,11 @@ end
         @test is_valid((; a = one(FT), b = (; c = one(FT), d = nothing)))
         @test !is_valid((; a = one(FT), b = (; c = FT(NaN), d = nothing)))
         # Equilibrium statuses.
-        sol = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, case.solver)
+        sol = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
         @test is_valid(sol)
         short = EquilibriumSolver(case.solver.method, case.solver.co2_atol, case.solver.co2_rtol,
             case.solver.flux_atol, case.solver.flux_rtol, 1)
-        limited = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, short)
+        limited = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), short)
         @test limited.status == EquilibriumIterationLimit && !is_valid(limited)
         closed = LeafPhotosynthesis.EquilibriumSolution(sol.exchange, zero(FT), zero(FT), zero(FT), 0, EquilibriumStomataClosed)
         @test is_valid(closed)
@@ -108,29 +108,29 @@ end
         (; case, env) = shapes_case(FT)
         leaf, d, solver = case.fvcb_leaf, case.diffusion, case.solver
         envs = [at_ambient(env, FT(ca)) for ca in (30, 41, 60, 90)]
-        cold = equilibrium_gas_exchange.(leaf, envs, d, solver)
+        cold = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver)
         @test all(is_valid, cold) && all(s -> s.iterations > 1, cold)
         previous = [s.exchange.biochemical_co2 for s in cold]
-        warm = equilibrium_gas_exchange.(leaf, envs, d, solver, BroadbandExcitation(), previous)
+        warm = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous)
         @test all(is_valid, warm)
         # Each leaf starts from its own value: one iteration confirms it.
         @test all(s -> s.iterations == 1, warm)
         @test all(isapprox(w.exchange.biochemical_co2, c.exchange.biochemical_co2;
             atol = 4solver.co2_atol, rtol = 4solver.co2_rtol) for (w, c) in zip(warm, cold))
         # One shared warm start broadcasts as a scalar.
-        shared = equilibrium_gas_exchange.(leaf, envs, d, solver, BroadbandExcitation(), previous[2])
+        shared = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous[2])
         @test shared[2].iterations == 1 && all(is_valid, shared)
         # `nothing` is the cold start; a dual over the model's precision is accepted.
-        @test equilibrium_gas_exchange(leaf, env, d, solver, BroadbandExcitation(), nothing) ==
-            equilibrium_gas_exchange(leaf, env, d, solver)
+        @test equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), nothing) ==
+            equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver)
         # Another number type is a MethodError, never silently ignored.
         other = FT === Float32 ? Float64 : Float32
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, solver, BroadbandExcitation(), 30)
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, solver, BroadbandExcitation(), other(30))
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, solver, BroadbandExcitation(), "30")
-        @test_throws MethodError equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, d, solver,
+        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), 30)
+        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), other(30))
+        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), "30")
+        @test_throws MethodError equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, d, PrescribedLeafHumidity(), solver,
             BroadbandExcitation(), 30)
-        @test_throws MethodError equilibrium_gas_exchange.(leaf, envs, d, solver, BroadbandExcitation(),
+        @test_throws MethodError equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(),
             other.(previous))
     end
 end

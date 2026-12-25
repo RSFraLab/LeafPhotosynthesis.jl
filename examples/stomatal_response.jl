@@ -18,7 +18,7 @@ function stomatal_response(::Type{FT}, biochemistry, settings) where {FT}
     elapsed = zero(FT)
 
     for (environment, duration) in ((light, experiment["duration"]), (dark, experiment["dark_duration"]))
-        equilibrium = equilibrium_gas_exchange(steady, environment, diffusion, solver)
+        equilibrium = equilibrium_gas_exchange(steady, environment, diffusion, PrescribedLeafHumidity(), solver)
         is_valid(equilibrium) || error("Equilibrium failed: $(equilibrium.status)")
         # Save before each update, including the endpoints on both sides of the light switch.
         steps = round(Int, duration / dt)

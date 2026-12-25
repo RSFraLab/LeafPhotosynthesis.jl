@@ -5,7 +5,7 @@ include("../examples/core_exchange.jl")
 
 function threaded_equilibrium!(output, leaf, input, diffusion, solver)
     Threads.@threads :static for i in eachindex(input)
-        @inbounds output[i] = equilibrium_gas_exchange(leaf, input[i], diffusion, solver)
+        @inbounds output[i] = equilibrium_gas_exchange(leaf, input[i], diffusion, PrescribedLeafHumidity(), solver)
     end
     return output
 end
@@ -13,7 +13,7 @@ end
 function measure_equilibrium(leaf, pattern, d, solver, settings)
     n = settings["batch_size"]
     input = [pattern[mod1(i, length(pattern))] for i in 1:n]
-    output = [equilibrium_gas_exchange(leaf, first(pattern), d, solver) for _ in 1:n]
+    output = [equilibrium_gas_exchange(leaf, first(pattern), d, PrescribedLeafHumidity(), solver) for _ in 1:n]
     threaded_equilibrium!(output, leaf, input, d, solver)
     all(is_valid, output) || error("CPU equilibrium failed")
     cpu = minimum([@elapsed threaded_equilibrium!(output, leaf, input, d, solver)

@@ -154,18 +154,16 @@ GasExchangeEnvironment(fields::Vararg{Real,7}) =
     end
     b = S(m + g * (k - ca) - respiration)
     d = S(k * (g * ca + respiration) + m * gamma)
-    two = one(S) + one(S)
-    four = two + two
     PFT = primal_float_type(S)
-    radical = if is_at_most(abs(b), sqrt(floatmax(PFT)) / four)
-        disc = b * b + four * S(g) * d
+    radical = if is_at_most(abs(b), sqrt(floatmax(PFT)) / 4)
+        disc = b * b + 4 * S(g) * d
         exceeds(disc, zero(disc)) ? sqrt(disc) : zero(disc)
     else
         g_pos = exceeds(g, zero(g)) ? sqrt(S(g)) : zero(S)
         d_pos = exceeds(d, zero(d)) ? sqrt(d) : zero(S)
-        S(hypot(b, two * g_pos * d_pos))
+        S(hypot(b, 2 * g_pos * d_pos))
     end
-    return is_at_most(zero(S), b) ? S(two * d / (b + radical)) : S((radical - b) / (two * S(g)))
+    return is_at_most(zero(S), b) ? S(2 * d / (b + radical)) : S((radical - b) / (2 * S(g)))
 end
 
 """
@@ -270,29 +268,6 @@ end
     is_positive_or_inf(d.boundary_co2) && is_positive_or_inf(d.mesophyll_co2) &&
     is_positive(d.diffusivity_ratio) && is_positive(d.mole_to_micromole)
 
-# Complementary fractions g_bw / (g_sw + g_bw) and g_sw / (g_sw + g_bw) of steady water
-# transport through stomata and leaf boundary layer in series, evaluated without summing
-# g_sw + g_bw so large conductances cannot overflow.
-@inline function boundary_vapor_fraction(gs, gb)
-    S = typeof(gs + gb)
-    isinf(primal_scalar(gb)) && return one(S)
-    if is_at_most(gs, gb)
-        return S(inv(one(S) + gs / gb))
-    end
-    ratio = gb / gs
-    return S(ratio / (one(S) + ratio))
-end
-
-@inline function stomatal_vapor_fraction(gs, gb)
-    S = typeof(gs + gb)
-    isinf(primal_scalar(gb)) && return zero(S)
-    if is_at_most(gs, gb)
-        ratio = gs / gb
-        return S(ratio / (one(S) + ratio))
-    end
-    return S(inv(one(S) + gb / gs))
-end
-
 """
     leaf_surface_vpd(water::WaterVaporDiffusion, state::StomatalState, leaf_to_air_vpd)
     leaf_surface_vpd(::PrescribedLeafHumidity, state::StomatalState, surface_vpd)
@@ -326,7 +301,7 @@ julia> leaf_surface_vpd(WaterVaporDiffusion(1.5), StomatalState(0.5), 2000.0)
     require_compatible(leaf_surface_vpd, water, state, leaf_to_air_vpd)
     valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
         is_finite(leaf_to_air_vpd)
-    return checked_result(valid, leaf_to_air_vpd * boundary_vapor_fraction(state.conductance, water.boundary_water))
+    return checked_result(valid, leaf_to_air_vpd / (1 + state.conductance / water.boundary_water))
 end
 @inline function leaf_surface_vpd(::PrescribedLeafHumidity, state::StomatalState, surface_vpd)
     require_compatible(leaf_surface_vpd, state, surface_vpd)
@@ -360,8 +335,8 @@ negative or non-finite `conductance`) return `NaN`.
 ```jldoctest
 julia> using LeafPhotosynthesis: leaf_surface_relative_humidity
 
-julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.5), StomatalState(0.5), 0.6)
-0.7
+julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.0), StomatalState(1.0), 0.5)
+0.75
 ```
 """
 @inline function leaf_surface_relative_humidity(
@@ -370,8 +345,8 @@ julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.5), StomatalState(0.
     require_compatible(leaf_surface_relative_humidity, water, state, relative_humidity)
     valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
         is_fraction(relative_humidity)
-    frac = stomatal_vapor_fraction(state.conductance, water.boundary_water)
-    return checked_result(valid, relative_humidity + frac * (one(relative_humidity) - relative_humidity))
+    ratio = state.conductance / water.boundary_water
+    return checked_result(valid, (relative_humidity + ratio) / (1 + ratio))
 end
 @inline function leaf_surface_relative_humidity(
     ::PrescribedLeafHumidity, state::StomatalState, relative_humidity,

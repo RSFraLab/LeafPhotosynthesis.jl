@@ -29,7 +29,7 @@ end
         θ -> photosynthesize(with_curvature(θ), c.site).net_assimilation,
         θ -> biochemical_turnover(with_curvature(θ), c.site).carboxylation,
         θ -> oxygen_exchange(c.leaf.oxygen, with_curvature(θ), c.site).net_release,
-        θ -> equilibrium_gas_exchange(steady(θ), c.gas, c.diffusion, c.solver).exchange.net_assimilation,
+        θ -> equilibrium_gas_exchange(steady(θ), c.gas, c.diffusion, PrescribedLeafHumidity(), c.solver).exchange.net_assimilation,
     )
         derivative = ForwardDiff.derivative(f, 0.98)
         h = 1e-6
@@ -59,7 +59,7 @@ end
     @test_throws MethodError photosynthesize(c64.leaf, c64.site, PrescribedPSIIExcitation(400f0))
     @test_throws MethodError gas_exchange(c64.leaf, c64.gas, StomatalState(0.2f0), c64.diffusion)
     @test_throws MethodError leaf_tendencies(c64.leaf, c64.gas, c64.state, c32.diffusion)
-    @test_throws MethodError equilibrium_gas_exchange(c64.steady, c64.gas, c64.diffusion, c32.solver)
+    @test_throws MethodError equilibrium_gas_exchange(c64.steady, c64.gas, c64.diffusion, PrescribedLeafHumidity(), c32.solver)
     @test_throws MethodError assimilation_sensitivity(c64.leaf.photosynthesis, c64.gas, c32.state, c64.diffusion)
     @test_throws MethodError transpiration_sensitivity(WaterVaporDiffusion(1.4), c32.state, 1400.0, 101325.0)
     @test_throws MethodError target_conductance(c64.leaf.stomata.target,
@@ -89,7 +89,7 @@ end
     zero_o2(O) = GasExchangeEnvironment(e.temperature + zero(O), e.absorbed_par + zero(O),
         e.ambient_co2 + zero(O), O, e.pressure + zero(O), e.relative_humidity + zero(O), e.vpd + zero(O))
     statuses = map((0.0, Dual{:t}(0.0, 1.0), Dual{:t}(0.0, -1.0))) do O
-        equilibrium_gas_exchange(steady, zero_o2(O), o.diffusion, o.solver).status
+        equilibrium_gas_exchange(steady, zero_o2(O), o.diffusion, PrescribedLeafHumidity(), o.solver).status
     end
     @test statuses[1] == statuses[2] == statuses[3] == EquilibriumInvalidInput
     for x in (1.0, Dual{:t}(1.0, -1.0), Dual{:t}(1.0, 1.0))
@@ -107,10 +107,10 @@ end
         @test isnan(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed)), drv0, d0))
         @test equilibrium_gas_exchange(leaf.photosynthesis,
             SteadyStateStomata(ScaledStomatalTarget(bb0, Dual{:t}(-1e-12, seed))),
-            e, o.diffusion, o.solver).status == EquilibriumInvalidInput
+            e, o.diffusion, PrescribedLeafHumidity(), o.solver).status == EquilibriumInvalidInput
         @test equilibrium_gas_exchange(leaf.photosynthesis,
             SteadyStateStomata(ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed))),
-            e, o.diffusion, o.solver).status == EquilibriumInvalidInput
+            e, o.diffusion, PrescribedLeafHumidity(), o.solver).status == EquilibriumInvalidInput
     end
     for seed in (1.0, -1.0)
         tie = colimit(Dual{:t}(1.0, seed), Dual{:t}(1.0, 2seed), MinimumLimitation())
@@ -135,7 +135,7 @@ end
         bad_env = GasExchangeEnvironment(c.gas.temperature, c.gas.absorbed_par, c.gas.ambient_co2,
             c.gas.oxygen, c.gas.pressure, c.gas.relative_humidity, FT(NaN))
         @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(medlyn), bad_env,
-            c.diffusion, c.solver).status == EquilibriumInvalidInput
+            c.diffusion, PrescribedLeafHumidity(), c.solver).status == EquilibriumInvalidInput
         @test isnan(quenching_rate(SaturationQuenching(FT(5), FT(2), FT(10)), FT(-0.1)))
         # Per-leaf quantities store any value; their entry points return NaN / EquilibriumInvalidInput.
         @test SeriesDiffusion{FT}(-1.0, -1.0, 0.0, 1e6) isa SeriesDiffusion{FT}
@@ -146,7 +146,7 @@ end
             @test st_bad isa ScaledStomatalTarget{typeof(medlyn),FT}
             @test isnan(target_conductance(st_bad, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, 1200.0), c.diffusion))
             @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(st_bad), c.gas,
-                c.diffusion, c.solver).status == EquilibriumInvalidInput
+                c.diffusion, PrescribedLeafHumidity(), c.solver).status == EquilibriumInvalidInput
         end
         # Fixed parameters are validated on the host.
         @test_throws ArgumentError Medlyn{FT}(0.01, 126.5, 1e-6, -1.0)
@@ -219,10 +219,10 @@ closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @a
                 (gas_exchange, (p, g, closed, d)),
                 (assimilation_sensitivity, (p, g, closed, d)),
                 (leaf_tendencies, (c.leaf, g, closed, d)),
-                (equilibrium_gas_exchange, (p, d0, g, d, solver)),
-                (equilibrium_gas_exchange, (p, shut, g, d, solver)),
-                (equilibrium_gas_exchange, (p, scaled0, g, d, solver)),
-                (equilibrium_gas_exchange, (p, scaled_half, g, d, solver)),
+                (equilibrium_gas_exchange, (p, d0, g, d, PrescribedLeafHumidity(), solver)),
+                (equilibrium_gas_exchange, (p, shut, g, d, PrescribedLeafHumidity(), solver)),
+                (equilibrium_gas_exchange, (p, scaled0, g, d, PrescribedLeafHumidity(), solver)),
+                (equilibrium_gas_exchange, (p, scaled_half, g, d, PrescribedLeafHumidity(), solver)),
                 (transpiration_sensitivity, (w, closed, g.vpd, g.pressure)),
             )
             for (f, args) in calls

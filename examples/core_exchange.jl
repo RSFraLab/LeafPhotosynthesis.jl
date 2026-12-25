@@ -11,7 +11,7 @@ function equilibrium_example(::Type{FT}, biochemistry, settings) where {FT}
         stomata = SteadyStateStomata(leaf.stomata.target), oxygen = leaf.oxygen)
 
     # Solve the coupled assimilation–diffusion–stomatal equilibrium.
-    exchange = equilibrium_gas_exchange(steady_leaf, environment, diffusion, core_solver(FT, settings))
+    exchange = equilibrium_gas_exchange(steady_leaf, environment, diffusion, PrescribedLeafHumidity(), core_solver(FT, settings))
     is_valid(exchange) || error("Equilibrium failed: $(exchange.status)")
     state = StomatalState(exchange.stomatal_conductance)
 

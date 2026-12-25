@@ -106,7 +106,7 @@ function excitation_allocations(case, site, input)
         case.steady,
         case.environment,
         case.diffusion,
-        case.solver,
+        PrescribedLeafHumidity(), case.solver,
         input,
     )
     return @allocated begin
@@ -118,7 +118,7 @@ function excitation_allocations(case, site, input)
             case.steady,
             case.environment,
             case.diffusion,
-            case.solver,
+            PrescribedLeafHumidity(), case.solver,
             input,
         )
     end

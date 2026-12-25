@@ -87,17 +87,15 @@ end
     iszero(primal_scalar(scale)) && return zero(a + b + zero(p.curvature))
     x, y = a / scale, b / scale
     s = x + y
-    two = one(s) + one(s)
-    four = two + two
     discriminant = if is_at_most(zero(s), x * y)
-        (x - y)^2 + four * (one(p.curvature) - p.curvature) * x * y
+        (x - y)^2 + 4 * (one(p.curvature) - p.curvature) * x * y
     else
-        s^2 - four * p.curvature * x * y
+        s^2 - 4 * p.curvature * x * y
     end
     root = exceeds(discriminant, zero(discriminant)) ? sqrt(discriminant) : zero(discriminant)
     if is_at_most(zero(s), s)
         numerator = is_at_most(abs(a), abs(b)) ? a * y : b * x
-        return numerator * (two / (s + root))
+        return numerator * (2 / (s + root))
     end
-    return scale * ((s - root) / (two * p.curvature))
+    return scale * ((s - root) / (2 * p.curvature))
 end

@@ -172,7 +172,7 @@ end
                     steady,
                     env,
                     case.diffusion,
-                    case.solver,
+                    PrescribedLeafHumidity(), case.solver,
                 )
                 @test is_valid(solution)
                 @test abs(solution.exchange.diffusion_residual) <=

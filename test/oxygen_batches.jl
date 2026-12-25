@@ -13,7 +13,7 @@
         turnover = biochemical_turnover(leaf, site),
         oxygen = oxygen_exchange(leaf, site),
         prognostic = leaf_tendencies(leaf, env, state, diffusion),
-        equilibrium = equilibrium_gas_exchange(steady, env, diffusion, solver),
+        equilibrium = equilibrium_gas_exchange(steady, env, diffusion, PrescribedLeafHumidity(), solver),
         sensitivity = assimilation_sensitivity(leaf.photosynthesis, env, state, diffusion),
     )
 end

@@ -32,7 +32,7 @@ Each plot offers FP32/FP64 selection, data inspection and downloads; the
 ## Stomatal targets and evolution
 
 `BallBerry` and `Medlyn` implement `AbstractStomatalTarget`. Their inputs are net
-assimilation, leaf-surface CO₂, pressure, and prescribed surface humidity (Ball–Berry) or
+assimilation, leaf-surface CO₂, pressure, and leaf-surface humidity (Ball–Berry) or
 VPD (Medlyn); each law checks only the humidity driver it reads, and the other may be `NaN`.
 Conductance is mol H₂O m⁻² leaf s⁻¹. The Medlyn slope uses Pa^½, not kPa^½. The Medlyn
 H₂O/CO₂ ratio is not a parameter of `Medlyn`: `target_conductance(target, drivers, diffusion)`

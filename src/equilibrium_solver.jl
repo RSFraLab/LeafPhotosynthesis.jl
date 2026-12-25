@@ -209,101 +209,16 @@ EquilibriumSolution(
     return EquilibriumSolution{OutFT,typeof(exchange)}(exchange, n, n, n, 0, status)
 end
 
-# Closed-form stomatal H₂O conductance `g_sw` and its derivative `∂g_sw/∂C_c` at fixed
-# biochemical-site CO₂ `C_c`, net assimilation `A_n`, `∂A_n/∂C_c`, and surface CO₂ `C_s`.
-# All branches select on primal values and preserve exact ForwardDiff tangents.
+# Stomatal H₂O conductance and its derivative `∂g_sw/∂C_c` at fixed biochemical-site CO₂ `C_c`, net
+# assimilation, `∂A_n/∂C_c`, and surface CO₂ `C_s`.
 @inline function solve_stomatal_conductance(
-    ::Type{S}, ::AbstractLinearStomatalTarget, ::PrescribedLeafHumidity,
-    env, g0, gain, assimilation, slope, surface,
+    ::Type{S}, target, water, env, g0, coeff, assimilation, slope, surface,
 ) where {S}
-    if exceeds(assimilation, zero(assimilation)) && !exact_zero_scalar(gain)
-        gs = g0 + gain * assimilation / surface
-        dgs = gain * slope * env.ambient_co2 / surface^2
-        return S(gs), S(dgs)
-    end
-    return S(g0), zero(S)
-end
-
-@inline function solve_stomatal_conductance(
-    ::Type{S}, ::BallBerry, water::WaterVaporDiffusion,
-    env, g0, alpha, assimilation, slope, surface,
-) where {S}
-    if !(exceeds(assimilation, zero(assimilation)) && !exact_zero_scalar(alpha))
-        return S(g0), zero(S)
-    end
-    k = alpha * assimilation / surface
-    dk = alpha * slope * env.ambient_co2 / surface^2
-    gb = water.boundary_water
-    ha = env.relative_humidity
-    if isinf(primal_scalar(gb))
-        return S(g0 + k * ha), S(dk * ha)
-    end
-    isinf(primal_scalar(k)) && return S(k), zero(S)
-    # Quadratic for x = g_sw - g0 >= 0: x^2 + (g0 + g_bw - k) x - k (g0 + g_bw h_a) = 0.
-    # The primal scale s = max(g0, g_bw, k) cancels identically in x and dg_sw/dk,
-    # keeping intermediates bounded while preserving exact ForwardDiff derivatives.
-    two = one(S) + one(S)
-    s = primal_scalar(primal_max(primal_max(g0, gb), k))
-    inv_s = inv(s)
-    a_s = g0 * inv_s + gb * inv_s
-    k_s = k * inv_s
-    h_num = g0 * inv_s + (gb * inv_s) * ha
-    b_s = (a_s - k_s) / two
-    c_s = k_s * h_num
-    disc = b_s * b_s + c_s
-    r_s = exceeds(disc, zero(disc)) ? sqrt(disc) : zero(disc)
-    x = if exceeds(zero(b_s), b_s)
-        s * (r_s - b_s)
-    elseif is_zero(b_s) && is_zero(c_s)
-        zero(S)
-    else
-        k * h_num / (b_s + r_s)
-    end
-    dgs_dk = is_zero(r_s) ? zero(S) : (x * inv_s + h_num) / (two * r_s)
-    return S(g0 + x), S(dgs_dk * dk)
-end
-
-@inline function solve_stomatal_conductance(
-    ::Type{S}, p::Medlyn, water::WaterVaporDiffusion,
-    env, g0, alpha, assimilation, slope, surface,
-) where {S}
-    if !(exceeds(assimilation, zero(assimilation)) && !exact_zero_scalar(alpha))
-        return S(g0), zero(S)
-    end
-    k = alpha * assimilation / surface
-    dk = alpha * slope * env.ambient_co2 / surface^2
-    gb = water.boundary_water
-    da = env.vpd
-    if isinf(primal_scalar(gb)) || is_at_most(da, p.vpd_floor)
-        psi = medlyn_sensitivity(p, env)
-        return S(g0 + k * psi), S(psi * dk)
-    end
-    if exact_zero_scalar(p.slope)
-        return S(g0 + k), S(dk)
-    end
-    isinf(primal_scalar(k)) && return S(k), zero(S)
-    # Unfloored quadratic u^2 - m u - H = 0 for u = sqrt(g_sw + g_bw) > 0, with
-    # H = g0 + k + g_bw > 0 and m = k g1 / sqrt(D_a g_bw) >= 0; g_sw = g0 + k + m u.
-    two = one(S) + one(S)
-    a = g0 + k
-    m = (k / sqrt(gb)) * (p.slope / sqrt(da))
-    half_m = m / two
-    h_scale = primal_scalar(primal_max(primal_max(g0, k), gb))
-    s = max(primal_scalar(half_m), sqrt(h_scale))
-    inv_s = inv(s)
-    hm_s = half_m * inv_s
-    h_s = (g0 * inv_s + k * inv_s + gb * inv_s) * inv_s
-    r_s = sqrt(hm_s * hm_s + h_s)
-    u = half_m + s * r_s
-    gs_unfl = a + m * u
-    ds = da * boundary_vapor_fraction(gs_unfl, gb)
-    if is_finite(gs_unfl) && exceeds(ds, p.vpd_floor)
-        psi = one(S) + p.slope / sqrt(ds)
-        dgs_dk = (one(S) + hm_s / r_s) * psi
-        return S(gs_unfl), S(dgs_dk * dk)
-    end
-    psi_floor = one(S) + p.slope / sqrt(p.vpd_floor)
-    return S(g0 + k * psi_floor), S(psi_floor * dk)
+    exceeds(assimilation, zero(assimilation)) && !exact_zero_scalar(coeff) || return S(g0), zero(S)
+    k = coeff * assimilation / surface
+    dk = coeff * slope * env.ambient_co2 / surface^2
+    gs, dgs_dk = conductance_at_uptake(target, water, env, g0, k)
+    return S(gs), S(dgs_dk * dk)
 end
 
 # Return pressure residual, derivative, g_sw, surface CO₂, and total resistance.
@@ -380,7 +295,7 @@ end
     return EquilibriumSolution{OutFT,typeof(exchange)}(exchange, e.gs, e.residual, width, iterations, status)
 end
 
-@inline midpoint(lo, hi) = lo + (hi - lo) / (one(lo) + one(lo))
+@inline midpoint(lo, hi) = lo + (hi - lo) / 2
 @inline strictly_between(x, lo, hi) = exceeds(x, lo) && exceeds(hi, x)
 @inline equilibrium_step(::Bisection, x, e, lo, hi, iteration) = midpoint(lo, hi)
 @inline function equilibrium_step(method::SafeguardedNewton, x, e, lo, hi, iteration)
@@ -394,10 +309,6 @@ end
     equilibrium_gas_exchange(photosynthesis, SteadyStateStomata(target), environment,
         diffusion, water, solver, excitation=BroadbandExcitation(), initial_co2=nothing)
     equilibrium_gas_exchange(leaf, environment, diffusion, water, solver,
-        excitation=BroadbandExcitation(), initial_co2=nothing)
-    equilibrium_gas_exchange(photosynthesis, SteadyStateStomata(target), environment,
-        diffusion, solver, excitation=BroadbandExcitation(), initial_co2=nothing)
-    equilibrium_gas_exchange(leaf, environment, diffusion, solver,
         excitation=BroadbandExcitation(), initial_co2=nothing)
 
 Solve coupled steady-state C3 assimilation ([`C3Photosynthesis`](@ref) or
@@ -415,33 +326,28 @@ prescribed leaf temperature and humidity.
   ``h_s = (g_{sw} + g_{bw} h_a) / (g_{sw} + g_{bw})``, solved together with surface CO₂
   ``C_s`` inside the single bracketed solve in `biochemical_co2` (`C_c` [Pa]) without nested
   iteration.
-- `water::PrescribedLeafHumidity` (also selected when `water` is omitted):
-  `environment.vpd` and `environment.relative_humidity` are already leaf-surface drivers
-  ``D_s`` and ``h_s`` (for example from gas-exchange chamber data).
+- `water::PrescribedLeafHumidity`: `environment.vpd` and `environment.relative_humidity` are already
+  the leaf-surface drivers ``D_s`` and ``h_s`` (for example from gas-exchange chamber data).
 
-**Closed-form stomatal elimination and uniqueness.** At a trial `C_c` with positive net
-assimilation ``A_n > 0`` [μmol CO₂ m⁻² leaf s⁻¹] and surface CO₂ ``C_s > 0`` [Pa], let
-``k = \\beta \\alpha A_n / C_s`` [mol H₂O m⁻² leaf s⁻¹] be the uptake factor with
-water-stress scale ``\\beta ∈ [0, 1]`` acting on the whole gain above ``g_0`` (``\\alpha =
-g_1 u^{-1} P`` for [`BallBerry`](@ref), ``\\alpha = r u^{-1} P`` for [`Medlyn`](@ref)):
-- **Ball–Berry** ``g_{sw} = g_0 + k (g_{sw} + g_{bw} h_a) / (g_{sw} + g_{bw})`` is the
-  quadratic ``x^2 + (g_0 + g_{bw} - k) x - k (g_0 + g_{bw} h_a) = 0`` in
-  ``x = g_{sw} - g_0 ≥ 0``. Its constant term is nonpositive (strictly negative whenever
-  ``g_0 > 0`` or ``h_a > 0``), so its two roots have opposite signs and there is a unique
-  root ``x ≥ 0`` (at ``g_0 = h_a = 0``, the limit ``g_0 → 0^+`` selects
-  ``x = \\max(k - g_{bw}, 0)``).
-- **Medlyn** ``g_{sw} = g_0 + k (1 + g_1 / \\sqrt{\\max(D_s(g_{sw}), D_{\\min})})`` defines
-  ``F(g_{sw}) = g_{sw} - g_0 - k (1 + g_1 / \\sqrt{\\max(D_s(g_{sw}), D_{\\min})})`` on
-  ``[g_0, ∞)``. On the unfloored branch ``D_s > D_{\\min}``, substituting
-  ``u = \\sqrt{g_{sw} + g_{bw}} > 0`` gives the quadratic ``u^2 - m u - H = 0`` with
-  ``m = k g_1 / \\sqrt{D_a g_{bw}} ≥ 0`` and ``H = g_0 + k + g_{bw} > 0``; because ``-H < 0``,
-  it has a unique positive root ``u = m/2 + \\sqrt{(m/2)^2 + H}`` and ``g_{sw} = g_0 + k + m u``.
-  Globally, ``F`` is continuous and convex on ``[g_0, ∞)`` — strictly convex where
-  ``D_s > D_{\\min}`` (``F''(g_{sw}) = m / (4 (g_{sw} + g_{bw})^{3/2}) > 0``) and linear
-  with unit slope ``≥ F'(g_{\\mathrm{switch}}^-)`` where ``D_s ≤ D_{\\min}`` — with
-  ``F(g_0) < 0`` and ``F(g_{sw}) → +∞`` as ``g_{sw} → ∞``, so the root ``g_{sw} > g_0`` is
-  unique across both branches, and lies on the unfloored branch if and only if the unfloored
-  root satisfies ``D_s > D_{\\min}``.
+**Stomatal conductance at a trial `C_c`.** With net assimilation ``A_n > 0``
+[μmol CO₂ m⁻² leaf s⁻¹], surface CO₂ ``C_s > 0`` [Pa] and
+``k = β α A_n / C_s`` [mol H₂O m⁻² leaf s⁻¹], where the water-stress scale ``β ∈ [0, 1]`` acts
+on the whole gain above ``g_0`` (``α = g_1 u^{-1} P`` for [`BallBerry`](@ref),
+``α = r u^{-1} P`` for [`Medlyn`](@ref)), `g_sw` has one solution, in closed form:
+- **Ball–Berry**, ``x = g_{sw} - g_0 ≥ 0``:
+  ``x^2 + (g_0 + g_{bw} - k) x - k (g_0 + g_{bw} h_a) = 0``;
+- **Medlyn**, ``u = \\sqrt{g_{sw} + g_{bw}}``: ``u^2 - m u - (g_0 + k + g_{bw}) = 0`` with
+  ``m = k g_1 / \\sqrt{D_a g_{bw}}`` while ``D_s > D_{\\min}``, else
+  ``g_{sw} = g_0 + k (1 + g_1 / \\sqrt{D_{\\min}})``.
+
+**Number of steady states.** Together with CO₂ diffusion the leaf can have several steady
+states with `WaterVaporDiffusion`: open stomata moisten the leaf surface, which opens them
+further. This was found for Ball–Berry in dry air (``h_a`` below about 0.3) with a minimum
+conductance `g0` below 0.01 mol H₂O m⁻² leaf s⁻¹; with `g0 ≥ 0.01`, and for Medlyn in the
+range of real leaves, every state tried had one. Where several exist, the one that counts is the
+one that [`SafeguardedNewton`](@ref) reaches from the middle of the CO₂ bracket, without
+`initial_co2`: it depends on the inputs alone, but it may jump where a pair of steady states
+appears or vanishes, and [`Bisection`](@ref) or a warm start can return another one.
 
 **Dew (`e_a > e_i`).** For [`Medlyn`](@ref), finite negative `vpd` (`D_a < 0`) is accepted
 and gives ``D_s ≤ 0 < D_{\\min}``, which floors at `vpd_floor` (`D_min`); no dew
@@ -457,8 +363,7 @@ branch, and invalid inputs or non-convergence return explicit
 [`EquilibriumStatus`](@ref) codes without throwing.
 
 With ``g_0 = 0``, the closed state is a steady state whenever Γ exists, so it can coexist
-with an open root; the solver returns the limit ``g_0 → 0^+`` of the unique solution for
-``g_0 > 0`` (as ``g_{sw} → 0^+``, surface humidity approaches the air outside the boundary
+with an open root; the solver returns the open one if there is one (as ``g_{sw} → 0^+``, surface humidity approaches the air outside the boundary
 layer, so the open-stomata threshold uses the ambient gain):
 - if net assimilation is negative at every CO₂ (darkness, or light below the light
   compensation point), no steady state exists: `EquilibriumInvalidBracket`, `NaN` fields;
@@ -571,16 +476,6 @@ function equilibrium_gas_exchange(
     return solve_bracket(OutFT, x, lo, hi, best, best_error, p, r, electrons, supply, env, d, base, water, g0, coeff, solver)
 end
 
-@inline equilibrium_gas_exchange(
-    p::AbstractC3Photosynthesis,
-    stomata::SteadyStateStomata,
-    env::GasExchangeEnvironment,
-    d::SeriesDiffusion,
-    solver::EquilibriumSolver,
-    excitation::AbstractExcitation = BroadbandExcitation(),
-    initial_co2::Union{Nothing,Real} = nothing,
-) = equilibrium_gas_exchange(p, stomata, env, d, PrescribedLeafHumidity(), solver, excitation, initial_co2)
-
 @inline continuous_or_nothing(::Nothing) = true
 @inline continuous_or_nothing(x::Real) = is_continuous_scalar(typeof(x))
 
@@ -616,15 +511,15 @@ function solve_bracket(
 end
 
 # Zero minimum conductance. With g0 = 0 the closed state (g_sw = 0, A_n = 0 at the CO₂
-# compensation point Γ) is always a steady state when Γ exists, and the solution returned
-# is the limit g0 → 0⁺ of the unique solution for g0 > 0:
+# compensation point Γ) is always a steady state when Γ exists. The solution returned is the
+# open one if there is one:
 # - no Γ (net respiration at every CO₂: darkness, light below the light compensation
 #   point): no steady state, `EquilibriumInvalidBracket`;
 # - an open root exists exactly when the pressure residual just above Γ is positive,
 #   F(Γ⁺) = Ca − Γ − (P / u) r Ca / gain_air > 0 (as A → 0⁺, g_sw → 0⁺, surface humidity
 #   approaches the air outside the boundary layer, the stomatal drop A r / g_sw → r Ca / gain_air,
 #   and Cs → Ca); it lies in (Γ, Ca) and is solved there as for g0 > 0;
-# - otherwise the limit is the closed state, `EquilibriumStomataClosed`.
+# - otherwise the closed state, `EquilibriumStomataClosed`.
 function zero_minimum_conductance_equilibrium(
     ::Type{OutFT}, p, r, electrons, supply, env, d, base, water, coeff, gain_air, solver,
 ) where {OutFT}

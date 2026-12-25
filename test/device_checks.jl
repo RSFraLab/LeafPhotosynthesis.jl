@@ -104,9 +104,9 @@ function check_equilibrium_batches(to_device, synchronize_device, parameter_path
                 for order in (eachindex(inputs), reverse(eachindex(inputs)))
                     ordered = inputs[order]
                     expected = equilibrium_gas_exchange.(Ref(model), Ref(SteadyStateStomata(target)),
-                        ordered, Ref(diffusion), Ref(solver))
+                        ordered, Ref(diffusion), PrescribedLeafHumidity(), Ref(solver))
                     actual_device = equilibrium_gas_exchange.(Ref(model), Ref(SteadyStateStomata(target)),
-                        to_device(ordered), Ref(diffusion), Ref(solver))
+                        to_device(ordered), Ref(diffusion), PrescribedLeafHumidity(), Ref(solver))
                     synchronize_device()
                     actual = Array(actual_device)
                     @test eltype(actual) == eltype(expected)
@@ -158,7 +158,7 @@ function check_equilibrium_batches(to_device, synchronize_device, parameter_path
             invalid = GasExchangeEnvironment(env.temperature, env.absorbed_par, -one(FT), env.oxygen,
                 env.pressure, env.relative_humidity, env.vpd)
             failed_device = equilibrium_gas_exchange.(Ref(base), Ref(SteadyStateStomata(first(targets))),
-                to_device([invalid]), Ref(diffusion), Ref(solver))
+                to_device([invalid]), Ref(diffusion), PrescribedLeafHumidity(), Ref(solver))
             synchronize_device()
             failed = only(Array(failed_device))
             @test failed.status == EquilibriumInvalidInput && !is_valid(failed)

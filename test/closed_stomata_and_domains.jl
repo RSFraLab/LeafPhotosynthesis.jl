@@ -74,12 +74,12 @@ end
             g = gas_exchange(c.photo, c.env, state, d)
             @test all(isnan, values(carbon_fluxes(g))) && isnan(g.surface_co2) && isnan(g.conductance)
             @test all(isnan, values(assimilation_sensitivity(c.photo, c.env, state, d)))
-            @test equilibrium_gas_exchange(c.photo, steady, c.env, d, c.solver).status ==
+            @test equilibrium_gas_exchange(c.photo, steady, c.env, d, PrescribedLeafHumidity(), c.solver).status ==
                 EquilibriumInvalidInput
         end
         open_path = SeriesDiffusion{FT}(Inf, Inf, d0.diffusivity_ratio, d0.mole_to_micromole)
         @test isfinite(gas_exchange(c.photo, c.env, state, open_path).net_assimilation)
-        @test is_valid(equilibrium_gas_exchange(c.photo, steady, c.env, open_path, c.solver))
+        @test is_valid(equilibrium_gas_exchange(c.photo, steady, c.env, open_path, PrescribedLeafHumidity(), c.solver))
     end
 end
 

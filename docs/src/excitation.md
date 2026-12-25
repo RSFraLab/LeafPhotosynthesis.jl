@@ -46,7 +46,7 @@ The same optional final input is accepted by:
 
 ```julia
 gas_exchange(leaf, gas_environment, stomatal_state, diffusion, excitation)
-equilibrium_gas_exchange(steady_leaf, gas_environment, diffusion, solver, excitation)
+equilibrium_gas_exchange(steady_leaf, gas_environment, diffusion, PrescribedLeafHumidity(), solver, excitation)
 leaf_tendencies(leaf, gas_environment, stomatal_state, diffusion, excitation)
 ```
 

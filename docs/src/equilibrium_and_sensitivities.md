@@ -1,7 +1,7 @@
 # Equilibrium and gas-exchange sensitivities
 
 These calculations hold leaf temperature, absorbed radiation, atmospheric CO₂/O₂,
-surface humidity, and transport parameters fixed. Their scalar, immutable interface
+humidity, and transport parameters fixed. Their scalar, immutable interface
 runs on CPU and CUDA; the core has no device or solver-library dependency.
 The runnable [core example](https://github.com/RSFraLab/LeafPhotosynthesis.jl/blob/main/examples/core_exchange.jl) assembles parameters,
 an equilibrium solve, and the carbon/water derivatives.
@@ -15,16 +15,22 @@ Then
 
 ```
 Cs = Ca - A(Cc) P / (u gbc)
-gs = g0 + gain max(A(Cc), 0) / Cs
+gs = g0 + gain max(A(Cc), 0) / Cs          (gain of the humidity at the leaf surface)
 R  = 1/gbc + r/gs + 1/gm
 F(Cc) = Ca - Cc - A(Cc) P R / u = 0
 Ci = Cc + A(Cc) P / (u gm)
 ```
 
+The argument `water` says where humidity is given. `PrescribedLeafHumidity()` takes the values of
+the environment as those at the leaf surface, so `gain` is a constant. `WaterVaporDiffusion(g_bw)`
+takes them as those outside the boundary layer and solves the surface deficit
+`Ds = Da g_bw / (gs + g_bw)` or humidity `hs = (gs + g_bw ha) / (gs + g_bw)` with `gs`, in closed form
+at each trial `Cc`. The docstring of `equilibrium_gas_exchange` says when this has several solutions.
+
 `gain` [Pa mol H₂O (μmol CO₂)⁻¹] is assembled once from the chosen Ball–Berry/Medlyn law
 (or its gain-scaled `ScaledStomatalTarget(target, scale)` wrapper, which multiplies `gain`
 by the dimensionless factor `scale = β ∈ [0, 1]`, such as a hydraulic water-stress factor)
-and prescribed surface humidity (Ball–Berry) or VPD (Medlyn), including the `u⁻¹ P` factor
+and the relative humidity (Ball–Berry) or VPD (Medlyn) at the leaf surface, including the `u⁻¹ P` factor
 converting leaf-surface mole fraction `χ_s = C_s / P` to `C_s`; each law checks only the
 driver it reads. The unscaled `gain` times `max(A(Cc), 0)` (the product the law forms, in
 the law's units) must be finite: inside that domain the same shared gain definition serves
@@ -46,7 +52,7 @@ on A and Cs. Newton proposals must lie inside the current bracket. Explicit peri
 bisection guarantees bracket contraction; `Bisection` supplies a comparison method.
 Thermal responses and electron supply are computed once per solve. Darkness/zero
 capacity has an analytic fast path. A caller may pass a warm start `initial_co2` in Pa
-(the seventh argument, after `excitation`) from the previous time step; it broadcasts
+(the last argument, after `excitation`) from the previous time step; it broadcasts
 like the other arguments, so each leaf of a batch can start from its own previous `Cc`.
 No state or cache is hidden inside the model.
 

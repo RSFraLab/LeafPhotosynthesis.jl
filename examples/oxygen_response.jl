@@ -15,7 +15,7 @@ function oxygen_response(::Type{FT}) where {FT}
                 steady,
                 environment,
                 case.diffusion,
-                case.solver,
+                PrescribedLeafHumidity(), case.solver,
             )
             is_valid(exchange) || error("Leaf equilibrium failed: $(exchange.status)")
             rates = biochemical_rates(

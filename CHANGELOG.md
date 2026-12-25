@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- `equilibrium_gas_exchange(…, diffusion, water, solver, …)` takes the humidity boundary as an
+  argument. `WaterVaporDiffusion(g_bw)` solves the vapour deficit (Medlyn) or relative humidity
+  (Ball–Berry) at the leaf surface together with surface CO₂ from the humidity of the air outside
+  the boundary layer. `PrescribedLeafHumidity()` takes humidity and deficit as those at the leaf
+  surface.
+- `leaf_surface_vpd` and `leaf_surface_relative_humidity`.
+- `target_conductance(target, drivers, diffusion, water)` for humidity given outside the boundary layer.
+
+### Changed
+
+- **Breaking:** the humidity boundary has no default. Before:
+  `equilibrium_gas_exchange(leaf, env, diffusion, solver)`. After, with the same result:
+  `equilibrium_gas_exchange(leaf, env, diffusion, PrescribedLeafHumidity(), solver)`.
+- With `WaterVaporDiffusion`, Ball–Berry stomata with `g0 < 0.01` mol H₂O m⁻² leaf s⁻¹ can have
+  several steady states in dry air; the docstring says which one is returned.
+
 ## 0.2.1
 
 ### Added

@@ -325,21 +325,21 @@ end
         @test gas_exchange.(c3_steady, gas_view, gs_view, diff64) ==
               gas_exchange.(c3_steady, gas_vec[2:2:end], gs_vec[2:2:end], diff64)
 
-        eq_c3_off = equilibrium_gas_exchange.(c3_steady, gas_off1, diff64, solver64)
-        eq_cyto_off = equilibrium_gas_exchange.(cyto_steady, gas_off1, diff64, solver64)
+        eq_c3_off = equilibrium_gas_exchange.(c3_steady, gas_off1, diff64, PrescribedLeafHumidity(), solver64)
+        eq_cyto_off = equilibrium_gas_exchange.(cyto_steady, gas_off1, diff64, PrescribedLeafHumidity(), solver64)
         c3_scaled = LeafModel(;
             photosynthesis = c3_prog.photosynthesis,
             stomata = SteadyStateStomata(ScaledStomatalTarget(c3_prog.stomata.target, 0.5)),
             oxygen = c3_prog.oxygen,
         )
-        eq_scaled_off = equilibrium_gas_exchange.(c3_scaled, gas_off1, diff64, solver64)
+        eq_scaled_off = equilibrium_gas_exchange.(c3_scaled, gas_off1, diff64, PrescribedLeafHumidity(), solver64)
         @test axes(eq_c3_off) == axes(gas_off1)
         @test axes(eq_scaled_off) == axes(gas_off1)
-        @test collect(eq_c3_off) == equilibrium_gas_exchange.(c3_steady, gas_vec, diff64, solver64)
-        @test collect(eq_scaled_off) == equilibrium_gas_exchange.(c3_scaled, gas_vec, diff64, solver64)
-        @test collect(eq_cyto_off) == equilibrium_gas_exchange.(cyto_steady, gas_vec, diff64, solver64)
-        @test equilibrium_gas_exchange.(cyto_steady, gas_view, diff64, solver64) ==
-              equilibrium_gas_exchange.(cyto_steady, gas_vec[2:2:end], diff64, solver64)
+        @test collect(eq_c3_off) == equilibrium_gas_exchange.(c3_steady, gas_vec, diff64, PrescribedLeafHumidity(), solver64)
+        @test collect(eq_scaled_off) == equilibrium_gas_exchange.(c3_scaled, gas_vec, diff64, PrescribedLeafHumidity(), solver64)
+        @test collect(eq_cyto_off) == equilibrium_gas_exchange.(cyto_steady, gas_vec, diff64, PrescribedLeafHumidity(), solver64)
+        @test equilibrium_gas_exchange.(cyto_steady, gas_view, diff64, PrescribedLeafHumidity(), solver64) ==
+              equilibrium_gas_exchange.(cyto_steady, gas_vec[2:2:end], diff64, PrescribedLeafHumidity(), solver64)
 
         # Fluorescence, state transitions, and PAM observer on OffsetArray & @view
         vdt_off = fluorescence.(vdt_case.regulated, fluorescence_inputs.(vdt_case.leaf.photosynthesis, sites_off1))
@@ -440,7 +440,7 @@ end
                     stom_bf,
                     GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
                     diff_bf,
-                    tight_bf_solver,
+                    PrescribedLeafHumidity(), tight_bf_solver,
                 ).exchange.net_assimilation,
                 x_eq,
             )
@@ -451,7 +451,7 @@ end
                         stom64,
                         GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
                         diff64,
-                        slv,
+                        PrescribedLeafHumidity(), slv,
                     ).exchange.net_assimilation,
                     x_eq,
                 )
@@ -466,7 +466,7 @@ end
                 stom64,
                 GasExchangeEnvironment(x_eq...),
                 diff64,
-                coarse_newton,
+                PrescribedLeafHumidity(), coarse_newton,
             )
             d_init = ForwardDiff.derivative(
                 ci0 -> equilibrium_gas_exchange(
@@ -474,7 +474,7 @@ end
                     stom64,
                     GasExchangeEnvironment(x_eq...),
                     diff64,
-                    coarse_newton,
+                    PrescribedLeafHumidity(), coarse_newton,
                     BroadbandExcitation(),
                     ci0,
                 ).exchange.intercellular_co2,
@@ -487,7 +487,7 @@ end
                     stom64,
                     GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
                     diff64,
-                    coarse_newton,
+                    PrescribedLeafHumidity(), coarse_newton,
                     BroadbandExcitation(),
                     sol_primal.exchange.biochemical_co2 + 999.0 * (x[1] - x_eq[1]),
                 ).exchange.net_assimilation,
@@ -501,7 +501,7 @@ end
                     stom_bf,
                     GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
                     diff_bf,
-                    tight_bf_solver,
+                    PrescribedLeafHumidity(), tight_bf_solver,
                 ).exchange.net_assimilation,
                 x_eq,
             )
@@ -512,7 +512,7 @@ end
                         stom64,
                         GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
                         diff64,
-                        slv,
+                        PrescribedLeafHumidity(), slv,
                     ).exchange.net_assimilation,
                     x_eq,
                 )
@@ -613,7 +613,7 @@ end
                 SteadyStateStomata(Medlyn(0.01, g1, 1e-6, 50.0)),
                 GasExchangeEnvironment(x_eq...),
                 diff64,
-                coarse_newton,
+                PrescribedLeafHumidity(), coarse_newton,
             ).stomatal_conductance,
             4.0,
         )
@@ -623,7 +623,7 @@ end
                 SteadyStateStomata(Medlyn(BigFloat("0.01"), g1, BigFloat("1e-6"), BigFloat(50))),
                 GasExchangeEnvironment(BigFloat.(x_eq)...),
                 diff_bf,
-                tight_bf_solver,
+                PrescribedLeafHumidity(), tight_bf_solver,
             ).stomatal_conductance,
             4.0,
         )
@@ -652,7 +652,7 @@ end
                             SteadyStateStomata(ScaledStomatalTarget(st64, b)),
                             GasExchangeEnvironment(x_eq...),
                             diff64,
-                            coarse_newton,
+                            PrescribedLeafHumidity(), coarse_newton,
                         ).exchange.net_assimilation,
                         beta,
                     )
@@ -662,7 +662,7 @@ end
                             SteadyStateStomata(ScaledStomatalTarget(st_bf, b)),
                             GasExchangeEnvironment(BigFloat.(x_eq)...),
                             diff_bf,
-                            tight_bf_solver,
+                            PrescribedLeafHumidity(), tight_bf_solver,
                         ).exchange.net_assimilation,
                         beta,
                     )
@@ -676,7 +676,7 @@ end
                 x -> equilibrium_gas_exchange(
                     c3_prog_bf.photosynthesis, scaled_bf,
                     GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
-                    diff_bf, tight_bf_solver,
+                    diff_bf, PrescribedLeafHumidity(), tight_bf_solver,
                 ).exchange.net_assimilation,
                 x_eq,
             )
@@ -685,7 +685,7 @@ end
                     x -> equilibrium_gas_exchange(
                         c3_prog.photosynthesis, scaled64,
                         GasExchangeEnvironment(x[1], x[2], x[3], x[4], x[5], x[6], x[7]),
-                        diff64, slv,
+                        diff64, PrescribedLeafHumidity(), slv,
                     ).exchange.net_assimilation,
                     x_eq,
                 )
@@ -700,7 +700,7 @@ end
                     SteadyStateStomata(ScaledStomatalTarget(base0, b)),
                     GasExchangeEnvironment(x_eq...),
                     diff64,
-                    coarse_newton,
+                    PrescribedLeafHumidity(), coarse_newton,
                 ).stomatal_conductance,
                 0.0,
             )
@@ -733,7 +733,7 @@ end
                 SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b)),
                 env_bf_core,
                 d_bf_core,
-                newt_bf_core,
+                PrescribedLeafHumidity(), newt_bf_core,
             ).exchange.net_assimilation
             d2_fd = (f_ref_bf(b_hess + h_hess) - 2 * f_ref_bf(b_hess) + f_ref_bf(b_hess - h_hess)) / h_hess^2
             if expected_bb
@@ -745,7 +745,7 @@ end
                     SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b)),
                     env_bf_core,
                     d_bf_core,
-                    slv_bf,
+                    PrescribedLeafHumidity(), slv_bf,
                 ).exchange.net_assimilation
                 d2_ad = ForwardDiff.derivative(x -> ForwardDiff.derivative(f_slv_bf, x), b_hess)
                 @test isfinite(d2_ad)
@@ -792,10 +792,10 @@ end
 
                     sol_ref = equilibrium_gas_exchange(leaf_bf_core.photosynthesis,
                         SteadyStateStomata(ScaledStomatalTarget(tgt_bf, b_bf)),
-                        env_bf_core, d_bf_core, newt_bf_core)
+                        env_bf_core, d_bf_core, PrescribedLeafHumidity(), newt_bf_core)
                     for slv_i in (slv_ad, bis_ad)
                         sol_d = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                            SteadyStateStomata(ScaledStomatalTarget(tgt_ft, b_ft)), env_ad, d_ad, slv_i)
+                            SteadyStateStomata(ScaledStomatalTarget(tgt_ft, b_ft)), env_ad, d_ad, PrescribedLeafHumidity(), slv_i)
                         @test sol_d.status == EquilibriumConverged && is_valid(sol_d)
                         if is_zero_b
                             @test ForwardDiff.value(sol_d.stomatal_conductance) === g0_ft
@@ -826,14 +826,14 @@ end
             @test ForwardDiff.value(g_ov0) === FT(0.01)
             for slv_i in (slv_ad, bis_ad)
                 sol_ov0 = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                    SteadyStateStomata(ScaledStomatalTarget(md_ov, beta0)), env_ov, d_ov, slv_i)
+                    SteadyStateStomata(ScaledStomatalTarget(md_ov, beta0)), env_ov, d_ov, PrescribedLeafHumidity(), slv_i)
                 @test sol_ov0.status == EquilibriumConverged && is_valid(sol_ov0)
                 @test ForwardDiff.value(sol_ov0.stomatal_conductance) === FT(0.01)
             end
             for b_nz in (ForwardDiff.Dual{:s}(FT(0.5), one(FT)), beta1)
                 @test isnan(ForwardDiff.value(target_conductance(ScaledStomatalTarget(md_ov, b_nz), drv_ov, d_ov)))
                 sol_ov_nz = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                    SteadyStateStomata(ScaledStomatalTarget(md_ov, b_nz)), env_ov, d_ov, slv_ad)
+                    SteadyStateStomata(ScaledStomatalTarget(md_ov, b_nz)), env_ov, d_ov, PrescribedLeafHumidity(), slv_ad)
                 @test sol_ov_nz.status == EquilibriumInvalidInput && !is_valid(sol_ov_nz)
             end
             bb_ext_slope = FT === Float32 ? 3.062541f38 : 1.6179238213760842e308
@@ -841,14 +841,14 @@ end
             drv_ext = StomatalDrivers{FT}(FT(12), FT(35), env_ov.pressure, one(FT), one(FT))
             @test ForwardDiff.value(target_conductance(ScaledStomatalTarget(bb_ext, beta0), drv_ext, d_ad)) === FT(0.01)
             sol_bb_ext0 = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                SteadyStateStomata(ScaledStomatalTarget(bb_ext, beta0)), env_ov, d_ad, slv_ad)
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, beta0)), env_ov, d_ad, PrescribedLeafHumidity(), slv_ad)
             @test sol_bb_ext0.status == EquilibriumConverged && is_valid(sol_bb_ext0)
             @test ForwardDiff.value(sol_bb_ext0.stomatal_conductance) === FT(0.01)
             b_ext = ForwardDiff.Dual{:s}(FT(10) / bb_ext_slope, one(FT))
             sol_bb_ext_d = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                SteadyStateStomata(ScaledStomatalTarget(bb_ext, b_ext)), env_ov, d_ad, slv_ad)
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, b_ext)), env_ov, d_ad, PrescribedLeafHumidity(), slv_ad)
             sol_bb_ext_p = equilibrium_gas_exchange(leaf_ad.photosynthesis,
-                SteadyStateStomata(ScaledStomatalTarget(bb_ext, FT(10) / bb_ext_slope)), env_ov, d_ad, slv_ad)
+                SteadyStateStomata(ScaledStomatalTarget(bb_ext, FT(10) / bb_ext_slope)), env_ov, d_ad, PrescribedLeafHumidity(), slv_ad)
             @test sol_bb_ext_d.status == EquilibriumConverged && is_valid(sol_bb_ext_d)
             @test isapprox(ForwardDiff.value(sol_bb_ext_d.stomatal_conductance), sol_bb_ext_p.stomatal_conductance;
                 rtol = FT === Float32 ? 1e-4 : 1e-10)
@@ -965,7 +965,7 @@ end
                     med64,
                     GasExchangeEnvironment(298.15, par, 40.0, 21000.0, 101325.0, 0.65, 1200.0),
                     diff64,
-                    slv,
+                    PrescribedLeafHumidity(), slv,
                 )
                 eq_fnbf = par -> equilibrium_gas_exchange(
                     p_mbf,
@@ -975,7 +975,7 @@ end
                         BigFloat(101325), BigFloat("0.65"), BigFloat(1200),
                     ),
                     diff_bf,
-                    tight_bf_solver,
+                    PrescribedLeafHumidity(), tight_bf_solver,
                 )
                 dAn_eq = ForwardDiff.derivative(par -> eq_fn64(par).exchange.net_assimilation, 0.0)
                 dCc_eq = ForwardDiff.derivative(par -> eq_fn64(par).exchange.biochemical_co2, 0.0)
@@ -1006,7 +1006,7 @@ end
             equilibrium_gas_exchange(
                 m, med64,
                 GasExchangeEnvironment(298.15, 800.0, 40.0, 21000.0, 101325.0, 0.65, 1200.0),
-                diff64, coarse_newton,
+                diff64, PrescribedLeafHumidity(), coarse_newton,
             )
         end
         vc0_eqbf = vc -> begin
@@ -1029,7 +1029,7 @@ end
                     BigFloat("298.15"), BigFloat(800), BigFloat(40), BigFloat(21000),
                     BigFloat(101325), BigFloat("0.65"), BigFloat(1200),
                 ),
-                diff_bf, tight_bf_solver,
+                diff_bf, PrescribedLeafHumidity(), tight_bf_solver,
             )
         end
         dAn_vc0 = ForwardDiff.derivative(vc -> vc0_eq64(vc).exchange.net_assimilation, 0.0)
@@ -1081,7 +1081,7 @@ end
                 v -> equilibrium_gas_exchange(
                     p_hess, med64,
                     GasExchangeEnvironment(v[1], v[2], v[3], 21000.0, 101325.0, 0.62, 1350.0),
-                    diff64, very_coarse_newton,
+                    diff64, PrescribedLeafHumidity(), very_coarse_newton,
                 ).exchange.net_assimilation,
                 [298.15, 450.0, 40.0],
             )
@@ -1089,7 +1089,7 @@ end
                 v -> equilibrium_gas_exchange(
                     p_hess, med64,
                     GasExchangeEnvironment(v[1], v[2], v[3], 21000.0, 101325.0, 0.62, 1350.0),
-                    diff64, tight_f64_newton,
+                    diff64, PrescribedLeafHumidity(), tight_f64_newton,
                 ).exchange.net_assimilation,
                 [298.15, 450.0, 40.0],
             )

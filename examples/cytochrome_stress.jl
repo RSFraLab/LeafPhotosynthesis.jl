@@ -47,10 +47,10 @@ function cytochrome_stress_curves(::Type{FT}) where {FT}
         rubisco_case = setup_cytochrome_stress(FT; vcmax_factor = factor)
         thylakoid_case = setup_cytochrome_stress(FT; transport_factor = factor)
 
-        sol_jb_vc = equilibrium_gas_exchange(rubisco_case.cyto_leaf, gas_env, rubisco_case.diffusion, rubisco_case.solver)
-        sol_jb_vq = equilibrium_gas_exchange(thylakoid_case.cyto_leaf, gas_env, thylakoid_case.diffusion, thylakoid_case.solver)
-        sol_vdt_vc = equilibrium_gas_exchange(rubisco_case.fvcb_leaf, gas_env, rubisco_case.diffusion, rubisco_case.solver)
-        sol_vdt_jm = equilibrium_gas_exchange(thylakoid_case.fvcb_leaf, gas_env, thylakoid_case.diffusion, thylakoid_case.solver)
+        sol_jb_vc = equilibrium_gas_exchange(rubisco_case.cyto_leaf, gas_env, rubisco_case.diffusion, PrescribedLeafHumidity(), rubisco_case.solver)
+        sol_jb_vq = equilibrium_gas_exchange(thylakoid_case.cyto_leaf, gas_env, thylakoid_case.diffusion, PrescribedLeafHumidity(), thylakoid_case.solver)
+        sol_vdt_vc = equilibrium_gas_exchange(rubisco_case.fvcb_leaf, gas_env, rubisco_case.diffusion, PrescribedLeafHumidity(), rubisco_case.solver)
+        sol_vdt_jm = equilibrium_gas_exchange(thylakoid_case.fvcb_leaf, gas_env, thylakoid_case.diffusion, PrescribedLeafHumidity(), thylakoid_case.solver)
         all(is_valid, (sol_jb_vc, sol_jb_vq, sol_vdt_vc, sol_vdt_jm)) ||
             error("Equilibrium stress solve failed at capacity_fraction = $factor")
 

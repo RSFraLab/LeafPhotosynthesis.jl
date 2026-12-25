@@ -34,10 +34,10 @@ function check_closed_stomata_batches(to_device, synchronize)
             ScaledStomatalTarget(Medlyn{FT}(0.0, 126.49, 1e-6, 1.0), FT(0.5)),
             ScaledStomatalTarget(Medlyn{FT}(0.01, 126.49, 1e-6, 1.0), FT(NaN)),
         )
-        cpu_eq = [equilibrium_gas_exchange(photo, SteadyStateStomata(t), e, diffusion, solver)
+        cpu_eq = [equilibrium_gas_exchange(photo, SteadyStateStomata(t), e, diffusion, PrescribedLeafHumidity(), solver)
             for t in targets for e in envs]
         dev_eq = vcat((Array(equilibrium_gas_exchange.(Ref(photo), Ref(SteadyStateStomata(t)),
-            to_device(envs), Ref(diffusion), Ref(solver))) for t in targets)...)
+            to_device(envs), Ref(diffusion), PrescribedLeafHumidity(), Ref(solver))) for t in targets)...)
         drivers = [StomatalDrivers{FT}(a, cs, 101325.0, rh, vpd)
             for a in (-1.0, 0.0, 10.0, NaN), cs in (0.0, 30.0, -1.0), rh in (0.6, 1.5), vpd in (1200.0, NaN)][:]
         cpu_target = [target_conductance(bb, x, diffusion) for x in drivers]

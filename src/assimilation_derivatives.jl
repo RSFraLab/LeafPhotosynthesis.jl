@@ -36,8 +36,7 @@ end
     iszero(primal_scalar(scale)) && return (zero(S), zero(DS))
     value = S(colimit(a, b, p))
     x, y, q = a / scale, b / scale, value / scale
-    two = one(x) + one(x)
-    disc = (x - y)^2 + two * two * (one(p.curvature) - p.curvature) * x * y
+    disc = (x - y)^2 + 4 * (one(p.curvature) - p.curvature) * x * y
     denominator = exceeds(disc, zero(disc)) ? sqrt(disc) : zero(disc)
     derivative = DS((da * (y - q) + db * (x - q)) / denominator)
     return value, derivative

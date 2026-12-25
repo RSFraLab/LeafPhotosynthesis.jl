@@ -158,13 +158,13 @@ function cytochrome_allocations(photo, fl, site, gas_env, state, diff, solver, l
     inputs = fluorescence_inputs(photo, site)
     fluorescence(fl, inputs)
     gas_exchange(photo, gas_env, state, diff)
-    equilibrium_gas_exchange(leaf, gas_env, diff, solver)
+    equilibrium_gas_exchange(leaf, gas_env, diff, PrescribedLeafHumidity(), solver)
     return @allocated(photosynthesize(photo, site)) +
            @allocated(biochemical_turnover(photo, site)) +
            @allocated(fluorescence_inputs(photo, site)) +
            @allocated(fluorescence(fl, inputs)) +
            @allocated(gas_exchange(photo, gas_env, state, diff)) +
-           @allocated(equilibrium_gas_exchange(leaf, gas_env, diff, solver))
+           @allocated(equilibrium_gas_exchange(leaf, gas_env, diff, PrescribedLeafHumidity(), solver))
 end
 
 @testset "Cytochrome b6f photosynthesis and coupled PSII/PSI fluorescence" begin
@@ -288,7 +288,7 @@ end
         @test isnan((@inferred gas_exchange(bad_cef_photo, probe_gas, probe_state, case.diffusion)).biochemical_co2)
         @test isnan((@inferred assimilation_sensitivity(bad_cef_photo, probe_gas, probe_state, case.diffusion)).dco2_dgs)
         @test (@inferred equilibrium_gas_exchange(bad_cef_photo, case.cyto_leaf.stomata,
-            probe_gas, case.diffusion, case.solver)).status === EquilibriumInvalidInput
+            probe_gas, case.diffusion, PrescribedLeafHumidity(), case.solver)).status === EquilibriumInvalidInput
 
         # 3. Oracle check across light, sub-compensation, exact compensation, connected & puddle, sustained KN, and K_X1 != K_P1.
         sustained_fl = CytochromeFluorescence(;
@@ -380,14 +380,14 @@ end
         # 5. Analytical gas_exchange, Bisection vs SafeguardedNewton equilibrium, and BigFloat sensitivity FD check.
         ex = @inferred gas_exchange(case.cyto_leaf, gas_env, state, case.diffusion)
         @test abs(ex.diffusion_residual) <= atol
-        eq_newton = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, case.solver)
+        eq_newton = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver)
         bisect_solver = EquilibriumSolver(;
             method = Bisection(),
             case.solver.co2_atol, case.solver.co2_rtol,
             case.solver.flux_atol, case.solver.flux_rtol,
             max_iterations = 120,
         )
-        eq_bisect = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, bisect_solver)
+        eq_bisect = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), bisect_solver)
         @test is_valid(eq_newton) && is_valid(eq_bisect)
         tol_c = case.solver.co2_atol + case.solver.co2_rtol * max(abs(gas_env.ambient_co2), abs(eq_newton.exchange.biochemical_co2))
         tol_a = case.solver.flux_atol + case.solver.flux_rtol * abs(eq_newton.exchange.net_assimilation)
@@ -399,8 +399,8 @@ end
             smooth_photo = CytochromePhotosynthesis(;
                 photo.temperature, photo.electron_transport,
                 photo.stoichiometry, limitation = lim, photo.assimilation_sign)
-            s_newt = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, case.solver)
-            s_bis = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, bisect_solver)
+            s_newt = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver)
+            s_bis = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, PrescribedLeafHumidity(), bisect_solver)
             @test is_valid(s_newt) && is_valid(s_bis)
             sc_tol = case.solver.co2_atol + case.solver.co2_rtol * max(abs(gas_env.ambient_co2), abs(s_newt.exchange.biochemical_co2))
             @test isapprox(s_newt.exchange.biochemical_co2, s_bis.exchange.biochemical_co2; atol = 8 * sc_tol, rtol = 64 * eps(FT))
@@ -486,7 +486,7 @@ end
         @test_throws MethodError gas_exchange(photo, gas_env, state, case.diffusion, other_exc)
         @test_throws MethodError assimilation_sensitivity(photo, gas_env, state, case.diffusion, other_exc)
         @test_throws MethodError equilibrium_gas_exchange(photo, case.cyto_leaf.stomata,
-            gas_env, case.diffusion, case.solver, other_exc)
+            gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver, other_exc)
         @test_throws MethodError fluorescence_inputs(photo, lit_site, other_exc)
         for bad_exc in (
             PrescribedDualExcitation(FT(500), FT(400)),
@@ -503,7 +503,7 @@ end
             @test isnan((@inferred gas_exchange(photo, gas_env, state, case.diffusion, bad_exc)).biochemical_co2)
             @test isnan((@inferred assimilation_sensitivity(photo, gas_env, state, case.diffusion, bad_exc)).dco2_dgs)
             @test (@inferred equilibrium_gas_exchange(photo, case.cyto_leaf.stomata,
-                gas_env, case.diffusion, case.solver, bad_exc)).status === EquilibriumInvalidInput
+                gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver, bad_exc)).status === EquilibriumInvalidInput
             bad_fl = @inferred fluorescence(case.jb_connected, fluorescence_inputs(photo, lit_site, bad_exc))
             @test !is_valid(bad_fl)
         end

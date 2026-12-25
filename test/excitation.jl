@@ -171,7 +171,7 @@ end
                 case.steady,
                 env,
                 case.diffusion,
-                case.solver,
+                PrescribedLeafHumidity(), case.solver,
                 excitation,
             )
             @test is_valid(equilibrium)
@@ -249,9 +249,9 @@ end
                 case.steady,
                 env,
                 case.diffusion,
-                case.solver,
+                PrescribedLeafHumidity(), case.solver,
                 BroadbandExcitation(),
-            )==equilibrium_gas_exchange(case.steady, env, case.diffusion, case.solver)
+            )==equilibrium_gas_exchange(case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
             @test leaf_tendencies(
                 case.leaf,
                 env,
@@ -359,7 +359,7 @@ end
                 case.steady,
                 env,
                 case.diffusion,
-                case.solver,
+                PrescribedLeafHumidity(), case.solver,
                 input,
             )
             @test result.status===EquilibriumInvalidInput
@@ -420,7 +420,7 @@ end
             case.steady,
             env,
             case.diffusion,
-            case.solver,
+            PrescribedLeafHumidity(), case.solver,
             mismatch,
         )
         @test_throws MethodError fluorescence_inputs(p, site, mismatch)
@@ -470,7 +470,7 @@ end
         @test !valid_excitation(PrescribedPSIIExcitation(extra.photons), env.absorbed_par)
         @test all(isfinite, values(photosynthesize(p, site, extra)))
         @test fluorescence_inputs(p, site, extra).psii_excitation===extra.photons
-        @test is_valid(equilibrium_gas_exchange(case.steady, env, case.diffusion, case.solver, extra))
+        @test is_valid(equilibrium_gas_exchange(case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver, extra))
         @test all(
             isfinite,
             values(assimilation_sensitivity(p, env, case.state, case.diffusion, extra)),
@@ -536,7 +536,7 @@ end
                             SteadyStateStomata(target),
                             env,
                             case.diffusion,
-                            solver,
+                            PrescribedLeafHumidity(), solver,
                             input,
                         )
                         @test is_valid(result)

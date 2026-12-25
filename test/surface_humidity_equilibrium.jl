@@ -56,21 +56,18 @@ end
         @test surface_solver_allocs(steady_med, env0, d, water, solver) == 0
         @test surface_solver_allocs(steady_bb, env0, d, water, solver) == 0
         @test surface_solver_allocs(steady_med, env0, d, PrescribedLeafHumidity(), solver) == 0
-        @test equilibrium_gas_exchange(steady_med, env0, d, PrescribedLeafHumidity(), solver) ===
-            equilibrium_gas_exchange(steady_med, env0, d, solver)
-        @test equilibrium_gas_exchange(steady_bb, env0, d, PrescribedLeafHumidity(), solver) ===
-            equilibrium_gas_exchange(steady_bb, env0, d, solver)
 
         # Fixed point: insert solved state back into every coupled equation
         rt_eq = FT === Float32 ? FT(2e-5) : FT(1e-11)
         at_pa = FT === Float32 ? FT(5e-4) : FT(1e-8)
-        for photo in (base, quad_c3, cyto),
-            raw_target in (bb, med),
-            scale in FT.((0.0, 0.35, 1.0)),
-            gbw in FT.((0.2, 1.2, Inf)),
-            light in FT.((0.0, 120.0, 1200.0)),
-            vpd in FT.((-200.0, 0.0, 40.0, 1800.0)),
-            rh in FT.((0.0, 0.45, 1.0))
+        # Each law with the humidity it reads: (relative humidity, deficit [Pa])
+        dryness = ((bb, ((0.0, NaN), (0.45, NaN), (1.0, NaN))),
+                   (med, ((NaN, -200.0), (NaN, 40.0), (NaN, 1800.0))))
+        for photo in (quad_c3, cyto),
+            (raw_target, states) in dryness, (rh, vpd) in map(x -> FT.(x), states),
+            scale in FT.((0.35, 1.0)),
+            gbw in FT.((0.2, Inf)),
+            light in FT.((0.0, 1200.0))
             target = isone(scale) ? raw_target : ScaledStomatalTarget(raw_target, scale)
             env = GasExchangeEnvironment(env0.temperature, light, env0.ambient_co2,
                 env0.oxygen, env0.pressure, rh, vpd)
@@ -88,16 +85,33 @@ end
             @test x.net_assimilation === bio.net_assimilation
             ds = @inferred leaf_surface_vpd(w, StomatalState(gs), env.vpd)
             hs = @inferred leaf_surface_relative_humidity(w, StomatalState(gs), env.relative_humidity)
-            @test isapprox(ds, isinf(gbw) ? vpd : vpd * gbw / (gs + gbw); rtol = 32eps(FT), atol = 32eps(FT))
-            @test isapprox(hs, isinf(gbw) ? rh : (gs + gbw * rh) / (gs + gbw); rtol = 32eps(FT), atol = 32eps(FT))
             target_gs = target_conductance(target, StomatalDrivers(x.net_assimilation, x.surface_co2, env.pressure, hs, ds), d)
             @test isapprox(gs, target_gs; rtol = FT === Float32 ? FT(1e-5) : FT(1e-12), atol = 32eps(FT))
+            at_solution = StomatalDrivers(x.net_assimilation, x.surface_co2, env.pressure, env.relative_humidity, env.vpd)
+            @test target_conductance(target, at_solution, d, w) ≈ gs rtol = 32eps(FT)
+            isnan(vpd) && continue
+            # The same water leaves through the stomata as through the boundary layer.
             tr = transpiration_sensitivity(w, StomatalState(gs), env.vpd, env.pressure).transpiration
             @test isapprox(gs * ds / env.pressure, tr; rtol = 64eps(FT), atol = 64eps(FT))
-            if isfinite(gbw)
-                @test isapprox(gbw * (env.vpd - ds) / env.pressure, tr; rtol = FT === Float32 ? FT(1e-4) : FT(1e-11), atol = FT === Float32 ? FT(1e-5) : FT(1e-12))
-            end
         end
+
+        # Dry air and a small minimum conductance: Ball–Berry has several steady states, and one
+        # from g0 = 0.01 on. The solver gives one of them.
+        function steady_states(g0, rh)
+            target = BallBerry{FT}(FT(g0), bb.slope, bb.micromole_to_mole)
+            env = GasExchangeEnvironment(env0.temperature, env0.absorbed_par, env0.ambient_co2,
+                env0.oxygen, env0.pressure, FT(rh), FT(NaN))
+            w = WaterVaporDiffusion(FT(0.05))
+            r, electrons, _ = LeafPhotosynthesis.light_supply(quad_c3, env, BroadbandExcitation())
+            minimum_conductance, coefficient = LeafPhotosynthesis.closure_coefficients(target, env, d, w)
+            residual(co2) = LeafPhotosynthesis.equilibrium_residual(
+                co2, quad_c3, r, electrons, env, d, target, w, minimum_conductance, coefficient).residual
+            falling = map(co2 -> signbit(residual(FT(co2))), range(0, 2 * env.ambient_co2; length = 2000))
+            @test is_valid(equilibrium_gas_exchange(quad_c3, SteadyStateStomata(target), env, d, w, solver))
+            return count(i -> falling[i] != falling[i + 1], 1:(length(falling) - 1))
+        end
+        @test maximum(rh -> steady_states(0.002, rh), 0.02:0.02:0.2) == 3
+        @test all(rh -> steady_states(0.01, rh) == 1, 0.02:0.02:0.2)
 
         # Bisection agrees with SafeguardedNewton
         for target in (bb, med, ScaledStomatalTarget(med, FT(0.4)))

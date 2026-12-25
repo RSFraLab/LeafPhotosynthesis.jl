@@ -345,12 +345,10 @@ end
             zero(S)
         else
             b_hat = phi_p2 * (one(S) + d0_hat + kp_hat) - q2_open * kp_hat
-            two = one(S) + one(S)
-            four = two + two
-            disc = b_hat * b_hat + four * (phi_p2 * p0_hat)
+            disc = b_hat * b_hat + 4 * (phi_p2 * p0_hat)
             radical = exceeds(disc, zero(disc)) ? sqrt(disc) : zero(S)
-            is_at_most(zero(S), b_hat) ? (two * p0_hat) / (b_hat + radical) :
-                               (radical - b_hat) / (two * phi_p2)
+            is_at_most(zero(S), b_hat) ? (2 * p0_hat) / (b_hat + radical) :
+                               (radical - b_hat) / (2 * phi_p2)
         end
         s_base * kn_hat
     end

@@ -53,8 +53,8 @@ function reference_equilibrium(p, target, env, diffusion; fixed_gs = nothing)
 end
 
 function solver_allocations(p, s, env, d, solver)
-    equilibrium_gas_exchange(p, s, env, d, solver)
-    return @allocated equilibrium_gas_exchange(p, s, env, d, solver)
+    equilibrium_gas_exchange(p, s, env, d, PrescribedLeafHumidity(), solver)
+    return @allocated equilibrium_gas_exchange(p, s, env, d, PrescribedLeafHumidity(), solver)
 end
 
 function test_targets(FT, leaf, settings, d)
@@ -87,7 +87,7 @@ end
                         env.pressure, env.relative_humidity, vpd)
                     diffusion = SeriesDiffusion(boundary, d.mesophyll_co2, d.diffusivity_ratio, d.mole_to_micromole)
                     steady = SteadyStateStomata(target)
-                    result = @inferred equilibrium_gas_exchange(model, steady, forcing, diffusion, solver)
+                    result = @inferred equilibrium_gas_exchange(model, steady, forcing, diffusion, PrescribedLeafHumidity(), solver)
                     @test is_valid(result)
                     @test result.status == EquilibriumConverged
                     @test result.exchange.biochemical_co2 isa FT
@@ -103,7 +103,7 @@ end
                     drivers = StomatalDrivers(result.exchange.net_assimilation, result.exchange.surface_co2,
                         forcing.pressure, forcing.relative_humidity, forcing.vpd)
                     @test isapprox(result.stomatal_conductance, target_conductance(target, drivers, diffusion); rtol = 16eps(FT))
-                    b = equilibrium_gas_exchange(model, steady, forcing, diffusion, bisector)
+                    b = equilibrium_gas_exchange(model, steady, forcing, diffusion, PrescribedLeafHumidity(), bisector)
                     @test is_valid(b)
                     @test isapprox(result.exchange.biochemical_co2, b.exchange.biochemical_co2; atol = 8tol_c, rtol = 64eps(FT))
                     if iszero(light)
@@ -115,35 +115,35 @@ end
         end
         @testset "$FT solver failures and warm starts" begin
             steady = SteadyStateStomata(first(targets))
-            solution = equilibrium_gas_exchange(base, steady, env, d, solver)
-            warm = equilibrium_gas_exchange(base, steady, env, d, solver, BroadbandExcitation(), solution.exchange.biochemical_co2)
+            solution = equilibrium_gas_exchange(base, steady, env, d, PrescribedLeafHumidity(), solver)
+            warm = equilibrium_gas_exchange(base, steady, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), solution.exchange.biochemical_co2)
             @test is_valid(warm) && warm.iterations == 1
             for guess in FT.((NaN, -1, Inf, 1e9))
-                @test equilibrium_gas_exchange(base, steady, env, d, solver, BroadbandExcitation(), guess) == solution
+                @test equilibrium_gas_exchange(base, steady, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), guess) == solution
             end
             short = EquilibriumSolver(solver.method, solver.co2_atol, solver.co2_rtol,
                 solver.flux_atol, solver.flux_rtol, 1)
-            failed = equilibrium_gas_exchange(base, steady, env, d, short)
+            failed = equilibrium_gas_exchange(base, steady, env, d, PrescribedLeafHumidity(), short)
             @test !is_valid(failed) && failed.status == EquilibriumIterationLimit
             @test isfinite(failed.exchange.net_assimilation)
             tight = EquilibriumSolver(; method = Bisection(), co2_atol = floatmin(FT), co2_rtol = zero(FT),
                 flux_atol = floatmin(FT), flux_rtol = zero(FT), max_iterations = 200)
             # At an exactly representable residual zero, convergence is legitimate;
             # otherwise explicit precision failure is required, never tolerance relaxation.
-            limited = equilibrium_gas_exchange(base, steady, env, d, tight)
+            limited = equilibrium_gas_exchange(base, steady, env, d, PrescribedLeafHumidity(), tight)
             @test limited.status in (EquilibriumConverged, EquilibriumPrecisionLimit)
             @test is_valid(limited) == (limited.co2_residual == zero(FT))
             for ca in FT.((-1, NaN, Inf))
                 bad = GasExchangeEnvironment(env.temperature, env.absorbed_par, ca, env.oxygen,
                     env.pressure, env.relative_humidity, env.vpd)
-                result = equilibrium_gas_exchange(base, steady, bad, d, solver)
+                result = equilibrium_gas_exchange(base, steady, bad, d, PrescribedLeafHumidity(), solver)
                 @test result.status == EquilibriumInvalidInput && !is_valid(result)
                 @test isnan(result.exchange.net_assimilation)
             end
             # R3a (F4): a zero minimum conductance is valid; in light the solution is the open
             # root or the closed-stomata limit, never an invalid input.
             zero_target = BallBerry(zero(FT), first(targets).slope, first(targets).micromole_to_mole)
-            zero_g0 = equilibrium_gas_exchange(base, SteadyStateStomata(zero_target), env, d, solver)
+            zero_g0 = equilibrium_gas_exchange(base, SteadyStateStomata(zero_target), env, d, PrescribedLeafHumidity(), solver)
             @test is_valid(zero_g0) && zero_g0.status in (EquilibriumConverged, EquilibriumStomataClosed)
             for target in targets
                 drivers = StomatalDrivers(zero(FT), zero(FT), env.pressure, env.relative_humidity, env.vpd)
@@ -157,7 +157,7 @@ end
             for assimilation_sign in (SignedAssimilation(), NonnegativeAssimilation())
                 model = C3Photosynthesis(; temperature = base.temperature, electron_transport = base.electron_transport,
                     stoichiometry = base.stoichiometry, limitation = QuadraticLimitation(FT(0.95)), assimilation_sign)
-                exchange = equilibrium_gas_exchange(model, SteadyStateStomata(first(targets)), env, d, solver)
+                exchange = equilibrium_gas_exchange(model, SteadyStateStomata(first(targets)), env, d, PrescribedLeafHumidity(), solver)
                 @test is_valid(exchange)
                 gs = exchange.stomatal_conductance
                 sensitivity = @inferred assimilation_sensitivity(model, env, StomatalState(gs), d, BroadbandExcitation(), exchange)
@@ -216,7 +216,7 @@ end
                 dynamic = PrognosticStomata(; target, opening_timescale = leaf.stomata.opening_timescale,
                     closing_timescale = leaf.stomata.closing_timescale)
                 model = LeafModel(; photosynthesis = base, stomata = dynamic)
-                equilibrium = equilibrium_gas_exchange(base, SteadyStateStomata(target), env, d, solver)
+                equilibrium = equilibrium_gas_exchange(base, SteadyStateStomata(target), env, d, PrescribedLeafHumidity(), solver)
                 state = StomatalState(multiplier * equilibrium.stomatal_conductance)
                 dt = settings["experiment"]["step"]
                 duration = 100 * max(dynamic.opening_timescale, dynamic.closing_timescale)

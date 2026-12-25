@@ -23,33 +23,33 @@ with_humidity(env, rh, vpd) = GasExchangeEnvironment(env.temperature, env.absorb
         reference = with_humidity(c.env, c.env.relative_humidity, c.env.vpd)
         state = StomatalState(FT(0.2))
         t_ref = leaf_tendencies(bb_leaf, reference, state, c.diffusion)
-        e_ref = equilibrium_gas_exchange(bb_leaf.photosynthesis, bb_steady, reference, c.diffusion, c.solver)
+        e_ref = equilibrium_gas_exchange(bb_leaf.photosynthesis, bb_steady, reference, c.diffusion, PrescribedLeafHumidity(), c.solver)
         @test is_valid(e_ref) && isfinite(t_ref.conductance_target)
         for vpd in (NaN, Inf, -Inf)
             env = with_humidity(c.env, c.env.relative_humidity, vpd)
             t = leaf_tendencies(bb_leaf, env, state, c.diffusion)
             @test t.conductance_target === t_ref.conductance_target
             @test t.conductance_tendency === t_ref.conductance_tendency
-            e = equilibrium_gas_exchange(bb_leaf.photosynthesis, bb_steady, env, c.diffusion, c.solver)
+            e = equilibrium_gas_exchange(bb_leaf.photosynthesis, bb_steady, env, c.diffusion, PrescribedLeafHumidity(), c.solver)
             @test e.status == EquilibriumConverged && e === e_ref
         end
         for rh in (NaN, -0.1, 1.5)
             env = with_humidity(c.env, rh, c.env.vpd)
             @test isnan(leaf_tendencies(bb_leaf, env, state, c.diffusion).conductance_target)
             @test equilibrium_gas_exchange(bb_leaf.photosynthesis, bb_steady, env, c.diffusion,
-                c.solver).status == EquilibriumInvalidInput
+                PrescribedLeafHumidity(), c.solver).status == EquilibriumInvalidInput
         end
         # Medlyn reads the VPD and ignores relative humidity.
         cyto = c.stress.cyto_leaf                          # SteadyStateStomata(Medlyn)
         md_prognostic = LeafModel(; photosynthesis = cyto.photosynthesis,
             stomata = PrognosticStomata(cyto.stomata.target, FT(300), FT(600)), oxygen = cyto.oxygen)
         d = c.stress.diffusion
-        m_ref = equilibrium_gas_exchange(cyto, reference, d, c.solver)
+        m_ref = equilibrium_gas_exchange(cyto, reference, d, PrescribedLeafHumidity(), c.solver)
         tm_ref = leaf_tendencies(md_prognostic, reference, state, d)
         @test is_valid(m_ref) && isfinite(tm_ref.conductance_target)
         for rh in (NaN, -0.1, 1.5, Inf)
             env = with_humidity(c.env, rh, c.env.vpd)
-            m = equilibrium_gas_exchange(cyto, env, d, c.solver)
+            m = equilibrium_gas_exchange(cyto, env, d, PrescribedLeafHumidity(), c.solver)
             @test m.status == EquilibriumConverged && m === m_ref
             tm = leaf_tendencies(md_prognostic, env, state, d)
             @test tm.conductance_target === tm_ref.conductance_target
@@ -57,7 +57,7 @@ with_humidity(env, rh, vpd) = GasExchangeEnvironment(env.temperature, env.absorb
         end
         for vpd in (NaN, Inf)
             env = with_humidity(c.env, c.env.relative_humidity, vpd)
-            @test equilibrium_gas_exchange(cyto, env, d, c.solver).status == EquilibriumInvalidInput
+            @test equilibrium_gas_exchange(cyto, env, d, PrescribedLeafHumidity(), c.solver).status == EquilibriumInvalidInput
             @test isnan(leaf_tendencies(md_prognostic, env, state, d).conductance_target)
         end
         # A model that supplies only the driver of its law: the other one NaN.
@@ -95,7 +95,7 @@ end
         # The equilibrium uses the one ratio in the target and in the diffusion path: the
         # solved conductance is the target at the solved drivers with that same diffusion.
         for d in (d16, d14)
-            sol = equilibrium_gas_exchange(cyto, c.env, d, c.solver)
+            sol = equilibrium_gas_exchange(cyto, c.env, d, PrescribedLeafHumidity(), c.solver)
             @test is_valid(sol)
             x = sol.exchange
             at_solution = StomatalDrivers(x.net_assimilation, x.surface_co2, c.env.pressure,
@@ -105,8 +105,8 @@ end
             @test isapprox(x.conductance, inv(inv(d.boundary_co2) + d.diffusivity_ratio / sol.stomatal_conductance +
                 inv(d.mesophyll_co2)); rtol = 16eps(FT))
         end
-        @test equilibrium_gas_exchange(cyto, c.env, d14, c.solver).stomatal_conductance !=
-            equilibrium_gas_exchange(cyto, c.env, d16, c.solver).stomatal_conductance
+        @test equilibrium_gas_exchange(cyto, c.env, d14, PrescribedLeafHumidity(), c.solver).stomatal_conductance !=
+            equilibrium_gas_exchange(cyto, c.env, d16, PrescribedLeafHumidity(), c.solver).stomatal_conductance
         # The stand-alone, prognostic and LeafModel forms take the same diffusion.
         prognostic = PrognosticStomata(target, FT(300), FT(600))
         @test target_conductance(prognostic, drivers, d14) === g14

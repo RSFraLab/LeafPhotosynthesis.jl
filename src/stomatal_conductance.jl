@@ -390,9 +390,64 @@ end
     return S(g0 + gain * pos_assim / d.surface_co2)
 end
 
-@inline target_conductance(p::Union{SteadyStateStomata,PrognosticStomata}, d::StomatalDrivers, diffusion::SeriesDiffusion) =
-    target_conductance(p.target, d, diffusion)
+@inline target_conductance(
+    p::Union{SteadyStateStomata,PrognosticStomata}, d::StomatalDrivers, diffusion::SeriesDiffusion, water...,
+) = target_conductance(p.target, d, diffusion, water...)
 @inline target_conductance(::NoStomatalDynamics, ::StomatalDrivers, ::SeriesDiffusion) = nothing
+
+# `g_sw` [mol H₂O m⁻² s⁻¹] and `∂g_sw/∂k` at the uptake factor `k = coeff A_n / C_s` > 0, where `coeff`
+# is the gain of the humidity at the leaf surface (`PrescribedLeafHumidity`) or, with
+# `WaterVaporDiffusion`, the humidity-free coefficient of `stomatal_uptake_coefficients`. `air` holds
+# `relative_humidity` and `vpd`.
+@inline conductance_at_uptake(::AbstractLinearStomatalTarget, ::PrescribedLeafHumidity, air, g0, k) =
+    (g0 + k, one(k))
+
+@inline function conductance_at_uptake(::BallBerry, water::WaterVaporDiffusion, air, g0, k)
+    gb, ha = water.boundary_water, air.relative_humidity
+    is_finite(gb) || return g0 + k * ha, ha
+    # x = g_sw - g0 ≥ 0 solves x² + 2 b x - k h = 0, without cancellation for either sign of b.
+    b = (g0 + gb - k) / 2
+    h = g0 + gb * ha
+    root = sqrt(b^2 + k * h)
+    x = is_positive(b) ? k * h / (b + root) : root - b
+    return g0 + x, (x + h) / (2 * root)
+end
+
+@inline function conductance_at_uptake(p::Medlyn, water::WaterVaporDiffusion, air, g0, k)
+    gb, da = water.boundary_water, air.vpd
+    if !is_finite(gb) || is_at_most(da, p.vpd_floor)
+        ψ = medlyn_sensitivity(p, air)
+        return g0 + k * ψ, ψ
+    end
+    # Above the floor of D_s, u = sqrt(g_sw + g_bw) solves u² - m u - (g0 + k + g_bw) = 0.
+    half_m = k * p.slope / sqrt(da * gb) / 2
+    root = sqrt(half_m^2 + g0 + k + gb)
+    gs = g0 + k + 2 * half_m * (half_m + root)
+    ds = da / (1 + gs / gb)
+    exceeds(ds, p.vpd_floor) && return gs, (1 + half_m / root) * (1 + p.slope / sqrt(ds))
+    ψ = 1 + p.slope / sqrt(p.vpd_floor)
+    return g0 + k * ψ, ψ
+end
+
+"""
+    target_conductance(target, drivers::StomatalDrivers, diffusion, water::WaterVaporDiffusion)
+
+The steady-state conductance [mol H₂O m⁻² leaf s⁻¹] at given net assimilation and leaf-surface CO₂,
+with `drivers.relative_humidity` and `drivers.vpd` those of the air outside the boundary layer
+`water`. The humidity at the leaf surface and the conductance are solved together, in closed form
+(see [`equilibrium_gas_exchange`](@ref)).
+"""
+@inline function target_conductance(
+    p::AbstractLinearStomatalTarget, d::StomatalDrivers, diffusion::SeriesDiffusion, water::WaterVaporDiffusion,
+)
+    require_compatible(target_conductance, p, d, diffusion, water)
+    S = promote_type(target_scalar_type(p, d, diffusion), typeof(water.boundary_water))
+    valid_stomatal_drivers(p, d) && valid_target_diffusion(p, diffusion) &&
+        is_positive_or_inf(water.boundary_water) || return S(NaN)
+    g0, coeff = stomatal_uptake_coefficients(p, d, diffusion)
+    exceeds(d.assimilation, zero(d.assimilation)) && !exact_zero_scalar(coeff) || return S(g0)
+    return S(first(conductance_at_uptake(base_stomatal_target(p), water, d, g0, coeff * d.assimilation / d.surface_co2)))
+end
 
 """
     stomatal_tendency(model_or_leaf, state::StomatalState, drivers::StomatalDrivers,

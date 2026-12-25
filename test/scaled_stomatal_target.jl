@@ -137,7 +137,7 @@ end
 _kernel_target_conductance(target, beta, drivers, diffusion) =
     target_conductance(ScaledStomatalTarget(target, beta), drivers, diffusion)
 _kernel_equilibrium(photo, target, beta, env, diffusion, solver) =
-    equilibrium_gas_exchange(photo, SteadyStateStomata(ScaledStomatalTarget(target, beta)), env, diffusion, solver)
+    equilibrium_gas_exchange(photo, SteadyStateStomata(ScaledStomatalTarget(target, beta)), env, diffusion, PrescribedLeafHumidity(), solver)
 
 # Frozen bitwise fixture computed directly from base revision f374fc2 (not from HEAD).
 const _F374_TARGET_BITS_F32 = (
@@ -264,14 +264,14 @@ const _F374_EQ_G0_ZERO_BITS_F64 = (
                 leaf_bad = LeafModel(; photosynthesis = c.photo, stomata = prog_bad, oxygen = c.leaf.oxygen)
                 @test !is_valid(leaf_tendencies(leaf_bad, c.env, state, d))
                 for env_i in (c.env, dark_env)
-                    sol_bad = equilibrium_gas_exchange(c.photo, SteadyStateStomata(bad_pos), env_i, d, c.solver)
+                    sol_bad = equilibrium_gas_exchange(c.photo, SteadyStateStomata(bad_pos), env_i, d, PrescribedLeafHumidity(), c.solver)
                     @test sol_bad.status == EquilibriumInvalidInput && !is_valid(sol_bad)
                     @test isnan(sol_bad.stomatal_conductance) && isnan(sol_bad.exchange.net_assimilation)
                 end
                 # Nested invalid inner scale under a valid (even zero) outer scale still invalidates.
                 nested_bad = ScaledStomatalTarget(bad_pos, zero(FT))
                 @test isnan(target_conductance(nested_bad, lit_drv, d))
-                @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(nested_bad), c.env, d, c.solver).status ==
+                @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(nested_bad), c.env, d, PrescribedLeafHumidity(), c.solver).status ==
                     EquilibriumInvalidInput
             end
             # Mixed precision and discrete scalars throw MethodError (static type checks).
@@ -318,7 +318,7 @@ end
                 for (elbl, env_i) in ((:lit, c.env), (:dark, dark_env)),
                     (slbl, slv) in ((:newton, c.solver), (:bisect, c.bisector))
                     cc_b, an_b, gs_b, it_ref = e_fix[name][elbl][slbl]
-                    sol = equilibrium_gas_exchange(c.photo, SteadyStateStomata(tgt), env_i, d, slv)
+                    sol = equilibrium_gas_exchange(c.photo, SteadyStateStomata(tgt), env_i, d, PrescribedLeafHumidity(), slv)
                     @test reinterpret(U, sol.exchange.biochemical_co2) === cc_b
                     @test reinterpret(U, sol.exchange.net_assimilation) === an_b
                     @test reinterpret(U, sol.stomatal_conductance) === gs_b
@@ -333,7 +333,7 @@ end
         for tgt in (bb0_fix, ScaledStomatalTarget(bb0_fix, one(FT)))
             for (slbl, slv) in ((:newton, c.solver), (:bisect, c.bisector))
                 cc_b, an_b, gs_b, it_ref = g0_fix[slbl]
-                sol = equilibrium_gas_exchange(c.photo, SteadyStateStomata(tgt), c.env, d, slv)
+                sol = equilibrium_gas_exchange(c.photo, SteadyStateStomata(tgt), c.env, d, PrescribedLeafHumidity(), slv)
                 @test sol.status == EquilibriumConverged
                 @test reinterpret(U, sol.exchange.biochemical_co2) === cc_b
                 @test reinterpret(U, sol.exchange.net_assimilation) === an_b
@@ -392,15 +392,15 @@ end
             @test leaf_tendencies(leaf_s1, dark_env, state, d) === leaf_tendencies(leaf_base, dark_env, state, d)
 
             for env_i in (c.env, dark_env), solver_i in (c.solver, c.bisector)
-                sol_base = equilibrium_gas_exchange(c.photo, SteadyStateStomata(base), env_i, d, solver_i)
-                sol_s1 = equilibrium_gas_exchange(c.photo, SteadyStateStomata(s1), env_i, d, solver_i)
+                sol_base = equilibrium_gas_exchange(c.photo, SteadyStateStomata(base), env_i, d, PrescribedLeafHumidity(), solver_i)
+                sol_s1 = equilibrium_gas_exchange(c.photo, SteadyStateStomata(s1), env_i, d, PrescribedLeafHumidity(), solver_i)
                 @test sol_s1 === sol_base
             end
 
             # Cytochrome model β = 1 bitwise identity.
             cyto_photo = c.stress.cyto_leaf.photosynthesis
-            sol_cyto_base = equilibrium_gas_exchange(cyto_photo, SteadyStateStomata(base), c.env, d, c.solver)
-            sol_cyto_s1 = equilibrium_gas_exchange(cyto_photo, SteadyStateStomata(s1), c.env, d, c.solver)
+            sol_cyto_base = equilibrium_gas_exchange(cyto_photo, SteadyStateStomata(base), c.env, d, PrescribedLeafHumidity(), c.solver)
+            sol_cyto_s1 = equilibrium_gas_exchange(cyto_photo, SteadyStateStomata(s1), c.env, d, PrescribedLeafHumidity(), c.solver)
             @test sol_cyto_s1 === sol_cyto_base
 
             # β = 0: exact g = g0 for target_conductance and equilibrium_gas_exchange.
@@ -409,7 +409,7 @@ end
             prog_s0 = PrognosticStomata(s0, FT(300), FT(600))
             @test stomatal_tendency(prog_s0, state, drivers, d) === (g0 - state.conductance) / FT(600)
             @test stomatal_tendency(prog_s0, StomatalState(zero(FT)), drivers, d) === (g0 - zero(FT)) / FT(300)
-            sol_s0 = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0), c.env, d, c.solver)
+            sol_s0 = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0), c.env, d, PrescribedLeafHumidity(), c.solver)
             @test is_valid(sol_s0) && sol_s0.status == EquilibriumConverged
             @test sol_s0.stomatal_conductance === g0
             # At β = 0, coupled equilibrium equals prescribed-conductance gas_exchange at gs = g0.
@@ -419,7 +419,7 @@ end
             @test isapprox(sol_s0.exchange.biochemical_co2, fixed.biochemical_co2; atol = 4tol_c, rtol = 64eps(FT))
             @test isapprox(sol_s0.exchange.net_assimilation, fixed.net_assimilation; atol = 4tol_a, rtol = 64eps(FT))
             # Dark β = 0 converges in 0 iterations with gs === g0.
-            sol_s0_dark = equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0), dark_env, d, c.solver)
+            sol_s0_dark = equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0), dark_env, d, PrescribedLeafHumidity(), c.solver)
             @test is_valid(sol_s0_dark) && sol_s0_dark.iterations == 0 && sol_s0_dark.stomatal_conductance === g0
 
             # Domain validation still applies at β = 0 (invalid drivers give NaN, never g0),
@@ -431,7 +431,7 @@ end
                 @test isnan(target_conductance(s0, StomatalDrivers{FT}(10.0, 32.0, 101325.0, 1.5, 1400.0), d))
                 @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0),
                     GasExchangeEnvironment(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2,
-                        c.env.oxygen, c.env.pressure, FT(1.5), c.env.vpd), d, c.solver).status ==
+                        c.env.oxygen, c.env.pressure, FT(1.5), c.env.vpd), d, PrescribedLeafHumidity(), c.solver).status ==
                     EquilibriumInvalidInput
             else
                 @test target_conductance(s0, StomatalDrivers{FT}(10.0, 32.0, 101325.0, NaN, 1400.0), d) === g0
@@ -441,7 +441,7 @@ end
                 @test isnan(target_conductance(s0, drivers, dnan))
                 @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0),
                     GasExchangeEnvironment(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2,
-                        c.env.oxygen, c.env.pressure, c.env.relative_humidity, FT(NaN)), d, c.solver).status ==
+                        c.env.oxygen, c.env.pressure, c.env.relative_humidity, FT(NaN)), d, PrescribedLeafHumidity(), c.solver).status ==
                     EquilibriumInvalidInput
             end
 
@@ -501,7 +501,7 @@ end
                 @test target_conductance(zero_wrapped, drv_ov_lit, d_ov) === FT(0.01)
                 @test target_conductance(zero_wrapped, drv_ov_dark, d_ov) === FT(0.01)
                 @test isnan(target_conductance(zero_wrapped, StomatalDrivers{FT}(10.0, 0.0, 101325.0, 1.0, 1.0), d_ov))
-                sol_ov = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), env_ov, d_ov, c.solver)
+                sol_ov = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), env_ov, d_ov, PrescribedLeafHumidity(), c.solver)
                 @test is_valid(sol_ov) && sol_ov.status == EquilibriumConverged
                 @test sol_ov.stomatal_conductance === FT(0.01)
                 if raw_ov isa Medlyn
@@ -509,13 +509,13 @@ end
                     @test isnan(target_conductance(zero_wrapped, drv_ov_lit, SeriesDiffusion{FT}(one(FT), FT(Inf), -one(FT), FT(1e6))))
                     bad_env_ov = GasExchangeEnvironment(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2,
                         c.env.oxygen, c.env.pressure, one(FT), FT(NaN))
-                    @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), bad_env_ov, d_ov, c.solver).status ==
+                    @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), bad_env_ov, d_ov, PrescribedLeafHumidity(), c.solver).status ==
                         EquilibriumInvalidInput
                 else
                     @test isnan(target_conductance(zero_wrapped, StomatalDrivers{FT}(10.0, 35.0, 101325.0, 1.5, 1.0), d_ov))
                     bad_env_ov = GasExchangeEnvironment(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2,
                         c.env.oxygen, c.env.pressure, FT(1.5), one(FT))
-                    @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), bad_env_ov, d_ov, c.solver).status ==
+                    @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(zero_wrapped), bad_env_ov, d_ov, PrescribedLeafHumidity(), c.solver).status ==
                         EquilibriumInvalidInput
                 end
             end
@@ -530,7 +530,7 @@ end
                     @test isnan(target_conductance(nz_wrapped, drv_i, d_ov))
                 end
                 for env_i in (env_ov, env_ov_dark)
-                    sol_nz = equilibrium_gas_exchange(c.photo, SteadyStateStomata(nz_wrapped), env_i, d_ov, c.solver)
+                    sol_nz = equilibrium_gas_exchange(c.photo, SteadyStateStomata(nz_wrapped), env_i, d_ov, PrescribedLeafHumidity(), c.solver)
                     @test sol_nz.status == EquilibriumInvalidInput && !is_valid(sol_nz)
                     @test isnan(sol_nz.stomatal_conductance)
                 end
@@ -539,7 +539,7 @@ end
         # Zero g0 + overflowing Medlyn at scale = 0: EquilibriumStomataClosed in light.
         md_ov0 = Medlyn{FT}(zero(FT), floatmax(FT), FT(1e-6), one(FT))
         sol_ov0 = equilibrium_gas_exchange(c.photo, SteadyStateStomata(ScaledStomatalTarget(md_ov0, zero(FT))),
-            env_ov, d_ov, c.solver)
+            env_ov, d_ov, PrescribedLeafHumidity(), c.solver)
         @test is_valid(sol_ov0) && sol_ov0.status == EquilibriumStomataClosed
         @test sol_ov0.stomatal_conductance === zero(FT)
         # Unwrapped Medlyn with overflowing slope keeps f374fc2 behavior: dark/zero returns g0,
@@ -548,7 +548,7 @@ end
         @test target_conductance(md_ov, drv_ov_zero, d_ov) === FT(0.01)
         @test isnan(target_conductance(md_ov, StomatalDrivers{FT}(-1.0, 35.0, 101325.0, 1.0, NaN), d_ov))
         @test target_conductance(md_ov, drv_ov_lit, d_ov) === FT(Inf)
-        @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(md_ov), env_ov, d_ov, c.solver).status ==
+        @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(md_ov), env_ov, d_ov, PrescribedLeafHumidity(), c.solver).status ==
             EquilibriumInvalidInput
 
         # Outside the finite gain * max(A_n, 0) domain: Ball-Berry slope 3.062541f38 (F32) /
@@ -561,7 +561,7 @@ end
         bb_extreme_slope = FT === Float32 ? 3.062541f38 : 1.6179238213760842e308
         bb_extreme = BallBerry{FT}(FT(0.01), bb_extreme_slope, FT(1e-6))
         sol_bb_unwrapped = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(bb_extreme),
-            env_unit, d, c.solver)
+            env_unit, d, PrescribedLeafHumidity(), c.solver)
         @test is_valid(sol_bb_unwrapped) && sol_bb_unwrapped.status == EquilibriumConverged
         @test sol_bb_unwrapped.stomatal_conductance === FT(Inf)
         drv_bb_unwrapped = StomatalDrivers(sol_bb_unwrapped.exchange.net_assimilation,
@@ -569,13 +569,13 @@ end
         @test target_conductance(bb_extreme, drv_bb_unwrapped, d) === FT(Inf)
         # β = 1 wrapper on finite-gain bb_extreme is bitwise identical to unwrapped at both entry points.
         bb_extreme_s1 = ScaledStomatalTarget(bb_extreme, one(FT))
-        @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(bb_extreme_s1), env_unit, d, c.solver) ===
+        @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(bb_extreme_s1), env_unit, d, PrescribedLeafHumidity(), c.solver) ===
             sol_bb_unwrapped
         @test target_conductance(bb_extreme_s1, drv_bb_unwrapped, d) === FT(Inf)
         # β = 10 / slope on finite-gain bb_extreme scales gain in one shared place; solver and target agree.
         bb_scaled_extreme = ScaledStomatalTarget(bb_extreme, FT(10) / bb_extreme_slope)
         sol_bb_ext = @inferred equilibrium_gas_exchange(c.photo, SteadyStateStomata(bb_scaled_extreme),
-            env_unit, d, c.solver)
+            env_unit, d, PrescribedLeafHumidity(), c.solver)
         @test is_valid(sol_bb_ext) && sol_bb_ext.status == EquilibriumConverged
         drv_bb_ext = StomatalDrivers(sol_bb_ext.exchange.net_assimilation, sol_bb_ext.exchange.surface_co2,
             env_unit.pressure, env_unit.relative_humidity, env_unit.vpd)
@@ -583,7 +583,7 @@ end
         @test isfinite(g_bb_ext)
         @test isapprox(g_bb_ext, sol_bb_ext.stomatal_conductance; rtol = 16eps(FT))
         sol_bb_ref10 = equilibrium_gas_exchange(c.photo, SteadyStateStomata(BallBerry{FT}(FT(0.01), FT(10), FT(1e-6))),
-            env_unit, d, c.solver)
+            env_unit, d, PrescribedLeafHumidity(), c.solver)
         @test isapprox(sol_bb_ext.stomatal_conductance, sol_bb_ref10.stomatal_conductance; rtol = 16eps(FT))
     end
 end
@@ -610,7 +610,7 @@ end
                         c.env.pressure, c.env.relative_humidity, vpd)
                     diffusion = SeriesDiffusion(boundary, c.diffusion.mesophyll_co2,
                         c.diffusion.diffusivity_ratio, c.diffusion.mole_to_micromole)
-                    res = @inferred equilibrium_gas_exchange(model, steady, forcing, diffusion, c.solver)
+                    res = @inferred equilibrium_gas_exchange(model, steady, forcing, diffusion, PrescribedLeafHumidity(), c.solver)
                     @test is_valid(res) && res.status == EquilibriumConverged
                     cc_ref, an_ref, gs_ref = reference_scaled_equilibrium(model, target, forcing, diffusion)
                     tol_c = c.solver.co2_atol + c.solver.co2_rtol * max(abs(ca), abs(res.exchange.biochemical_co2))
@@ -623,7 +623,7 @@ end
                         forcing.pressure, forcing.relative_humidity, forcing.vpd)
                     @test isapprox(res.stomatal_conductance, target_conductance(target, at_sol, diffusion);
                         rtol = 16eps(FT))
-                    b = equilibrium_gas_exchange(model, steady, forcing, diffusion, c.bisector)
+                    b = equilibrium_gas_exchange(model, steady, forcing, diffusion, PrescribedLeafHumidity(), c.bisector)
                     @test is_valid(b)
                     @test isapprox(res.exchange.biochemical_co2, b.exchange.biochemical_co2;
                         atol = 8tol_c, rtol = 64eps(FT))
@@ -640,7 +640,7 @@ end
                 stomata = SteadyStateStomata(target),
                 oxygen = cyto.oxygen,
             )
-            sol = @inferred equilibrium_gas_exchange(scaled_cyto, c.env, cyto_diff, c.solver)
+            sol = @inferred equilibrium_gas_exchange(scaled_cyto, c.env, cyto_diff, PrescribedLeafHumidity(), c.solver)
             @test is_valid(sol) && sol.status == EquilibriumConverged
             cc_ref, an_ref, gs_ref = reference_scaled_equilibrium(cyto.photosynthesis, target, c.env, cyto_diff)
             tol_c = c.solver.co2_atol + c.solver.co2_rtol * max(abs(c.env.ambient_co2), abs(sol.exchange.biochemical_co2))
@@ -661,7 +661,7 @@ end
         c = scaled_case(FT)
         for raw_target in (c.bb, c.md)
             target = ScaledStomatalTarget(raw_target, FT(0.25))
-            eq = equilibrium_gas_exchange(c.photo, SteadyStateStomata(target), c.env, c.diffusion, c.solver)
+            eq = equilibrium_gas_exchange(c.photo, SteadyStateStomata(target), c.env, c.diffusion, PrescribedLeafHumidity(), c.solver)
             @test is_valid(eq)
             prog = LeafModel(;
                 photosynthesis = c.photo,
@@ -697,9 +697,9 @@ end
         )
         for base0 in targets0
             # β = 1 bitwise identical to unscaled g0 = 0 target.
-            sol_base = equilibrium_gas_exchange(photo, SteadyStateStomata(base0), env, d, solver)
+            sol_base = equilibrium_gas_exchange(photo, SteadyStateStomata(base0), env, d, PrescribedLeafHumidity(), solver)
             sol_s1 = equilibrium_gas_exchange(photo, SteadyStateStomata(ScaledStomatalTarget(base0, one(FT))),
-                env, d, solver)
+                env, d, PrescribedLeafHumidity(), solver)
             @test sol_s1 === sol_base && sol_s1.status == EquilibriumConverged
 
             # β = 0 (and -0.0) with g0 = 0 in light: closed-stomata limit at Γ (no 0/0).
@@ -708,7 +708,7 @@ end
                 for ca in (env.ambient_co2, zero(FT))
                     e_ca = GasExchangeEnvironment(env.temperature, env.absorbed_par, ca, env.oxygen,
                         env.pressure, env.relative_humidity, env.vpd)
-                    closed = @inferred equilibrium_gas_exchange(photo, SteadyStateStomata(s0), e_ca, d, solver)
+                    closed = @inferred equilibrium_gas_exchange(photo, SteadyStateStomata(s0), e_ca, d, PrescribedLeafHumidity(), solver)
                     @test closed.status == EquilibriumStomataClosed && is_valid(closed)
                     @test closed.stomatal_conductance === zero(FT) && closed.exchange.conductance === zero(FT)
                     @test isapprox(closed.exchange.biochemical_co2, gamma;
@@ -718,7 +718,7 @@ end
                 for par in (zero(FT), FT(1))
                     e_dark = GasExchangeEnvironment(env.temperature, par, env.ambient_co2, env.oxygen,
                         env.pressure, env.relative_humidity, env.vpd)
-                    none = equilibrium_gas_exchange(photo, SteadyStateStomata(s0), e_dark, d, solver)
+                    none = equilibrium_gas_exchange(photo, SteadyStateStomata(s0), e_dark, d, PrescribedLeafHumidity(), solver)
                     @test none.status == EquilibriumInvalidBracket && !is_valid(none)
                     @test isnan(none.exchange.net_assimilation)
                 end
@@ -727,20 +727,20 @@ end
             # Tiny β below the open-stomata threshold gives EquilibriumStomataClosed;
             # moderate β above it gives EquilibriumConverged matching the g0 → 0⁺ limit.
             small = ScaledStomatalTarget(base0, FT(1e-3))
-            shut = equilibrium_gas_exchange(photo, SteadyStateStomata(small), env, d, solver)
+            shut = equilibrium_gas_exchange(photo, SteadyStateStomata(small), env, d, PrescribedLeafHumidity(), solver)
             @test shut.status == EquilibriumStomataClosed && is_valid(shut)
             @test isapprox(shut.exchange.biochemical_co2, gamma;
                 atol = 4 * solver.co2_atol, rtol = 4 * solver.co2_rtol + 64eps(FT))
 
             mid = ScaledStomatalTarget(base0, FT(0.5))
-            open = @inferred equilibrium_gas_exchange(photo, SteadyStateStomata(mid), env, d, solver)
+            open = @inferred equilibrium_gas_exchange(photo, SteadyStateStomata(mid), env, d, PrescribedLeafHumidity(), solver)
             @test open.status == EquilibriumConverged && is_valid(open)
             @test open.stomatal_conductance > zero(FT)
             tiny_g0 = base0 isa BallBerry ?
                 BallBerry{FT}(1e-7, base0.slope, base0.micromole_to_mole) :
                 Medlyn{FT}(1e-7, base0.slope, base0.micromole_to_mole, base0.vpd_floor)
             open_tiny = equilibrium_gas_exchange(photo, SteadyStateStomata(ScaledStomatalTarget(tiny_g0, FT(0.5))),
-                env, d, solver)
+                env, d, PrescribedLeafHumidity(), solver)
             @test isapprox(open.exchange.biochemical_co2, open_tiny.exchange.biochemical_co2; rtol = FT(1e-4))
         end
 
@@ -749,7 +749,7 @@ end
         e_ca0 = GasExchangeEnvironment(env.temperature, env.absorbed_par, zero(FT), env.oxygen,
             env.pressure, zero(FT), env.vpd)
         for t in (bb_zero_slope, BallBerry{FT}(0.0, c.bb.slope, c.bb.micromole_to_mole))
-            sol = equilibrium_gas_exchange(photo, SteadyStateStomata(t), e_ca0, d, solver)
+            sol = equilibrium_gas_exchange(photo, SteadyStateStomata(t), e_ca0, d, PrescribedLeafHumidity(), solver)
             @test sol.status == EquilibriumStomataClosed && is_valid(sol)
             @test sol.stomatal_conductance === zero(FT)
         end
@@ -835,9 +835,9 @@ end
                     for delta in (FT(-1e-3), FT(-1e-5))
                         b = beta_crit + delta
                         sol = equilibrium_gas_exchange(model, SteadyStateStomata(ScaledStomatalTarget(base0, b)),
-                            case_env, case_diff, solver)
+                            case_env, case_diff, PrescribedLeafHumidity(), solver)
                         ref = equilibrium_gas_exchange(model64, SteadyStateStomata(ScaledStomatalTarget(ref_target_g0, Float64(b))),
-                            ref_env64, ref_diff64, ref_solver64)
+                            ref_env64, ref_diff64, PrescribedLeafHumidity(), ref_solver64)
                         @test sol.status == EquilibriumStomataClosed && is_valid(sol)
                         @test sol.stomatal_conductance === zero(FT)
                         @test is_valid(ref)
@@ -847,9 +847,9 @@ end
                     for delta in (FT(1e-5), FT(1e-3))
                         b = beta_crit + delta
                         sol = equilibrium_gas_exchange(model, SteadyStateStomata(ScaledStomatalTarget(base0, b)),
-                            case_env, case_diff, solver)
+                            case_env, case_diff, PrescribedLeafHumidity(), solver)
                         ref = equilibrium_gas_exchange(model64, SteadyStateStomata(ScaledStomatalTarget(ref_target_g0, Float64(b))),
-                            ref_env64, ref_diff64, ref_solver64)
+                            ref_env64, ref_diff64, PrescribedLeafHumidity(), ref_solver64)
                         @test sol.status == EquilibriumConverged && is_valid(sol)
                         @test sol.stomatal_conductance > zero(FT)
                         @test is_valid(ref)
@@ -866,7 +866,7 @@ end
                     # (EquilibriumStomataClosed or converged at Γ), never EquilibriumPrecisionLimit.
                     for b_edge in (beta_crit, nextfloat(beta_crit))
                         sol_edge = equilibrium_gas_exchange(model, SteadyStateStomata(ScaledStomatalTarget(base0, b_edge)),
-                            case_env, case_diff, solver)
+                            case_env, case_diff, PrescribedLeafHumidity(), solver)
                         @test is_valid(sol_edge)
                         @test isapprox(sol_edge.exchange.biochemical_co2, gamma_m;
                             atol = FT(8) * solver.co2_atol + FT(1e-3), rtol = FT(1e-3))
@@ -876,8 +876,8 @@ end
                         slope_crit = gain_crit / (case_env.relative_humidity * base0.micromole_to_mole * case_env.pressure)
                         unscaled_open = BallBerry{FT}(0.0, slope_crit * FT(1.0001), base0.micromole_to_mole)
                         ref_unscaled = BallBerry{Float64}(1e-12, Float64(unscaled_open.slope), Float64(base0.micromole_to_mole))
-                        sol_u = equilibrium_gas_exchange(model, SteadyStateStomata(unscaled_open), case_env, case_diff, solver)
-                        ref_u = equilibrium_gas_exchange(model64, SteadyStateStomata(ref_unscaled), ref_env64, ref_diff64, ref_solver64)
+                        sol_u = equilibrium_gas_exchange(model, SteadyStateStomata(unscaled_open), case_env, case_diff, PrescribedLeafHumidity(), solver)
+                        ref_u = equilibrium_gas_exchange(model64, SteadyStateStomata(ref_unscaled), ref_env64, ref_diff64, PrescribedLeafHumidity(), ref_solver64)
                         @test sol_u.status == EquilibriumConverged && is_valid(sol_u)
                         @test is_valid(ref_u)
                         @test isapprox(Float64(sol_u.exchange.biochemical_co2), ref_u.exchange.biochemical_co2;
@@ -903,7 +903,7 @@ end
             @test scaled_allocations(target_conductance, scaled, drivers, c.diffusion) == 0
             @test scaled_allocations(stomatal_tendency, prog, state, drivers, c.diffusion) == 0
             @test scaled_allocations(leaf_tendencies, leaf_prog, c.env, state, c.diffusion) == 0
-            @test scaled_allocations(equilibrium_gas_exchange, c.photo, steady, c.env, c.diffusion, c.solver) == 0
+            @test scaled_allocations(equilibrium_gas_exchange, c.photo, steady, c.env, c.diffusion, PrescribedLeafHumidity(), c.solver) == 0
             # Pointwise kernel construction from runtime β is also allocation-free.
             @test scaled_allocations(_kernel_target_conductance, raw_target, beta, drivers, c.diffusion) == 0
             @test scaled_allocations(_kernel_equilibrium, c.photo, raw_target, beta, c.env, c.diffusion, c.solver) == 0
@@ -914,7 +914,7 @@ end
                 (target_conductance, (scaled, drivers, c.diffusion)),
                 (stomatal_tendency, (prog, state, drivers, c.diffusion)),
                 (leaf_tendencies, (leaf_prog, c.env, state, c.diffusion)),
-                (equilibrium_gas_exchange, (c.photo, steady, c.env, c.diffusion, c.solver)),
+                (equilibrium_gas_exchange, (c.photo, steady, c.env, c.diffusion, PrescribedLeafHumidity(), c.solver)),
                 (_kernel_target_conductance, (raw_target, beta, drivers, c.diffusion)),
                 (_kernel_equilibrium, (c.photo, raw_target, beta, c.env, c.diffusion, c.solver)),
             )
@@ -929,9 +929,9 @@ end
         end
         # Zero-g0 + zero-scale path is also allocation-free and throw-free of wrapper throws.
         s00 = SteadyStateStomata(ScaledStomatalTarget(BallBerry{FT}(0.0, c.bb.slope, c.bb.micromole_to_mole), zero(FT)))
-        @test scaled_allocations(equilibrium_gas_exchange, c.photo, s00, c.env, c.diffusion, c.solver) == 0
+        @test scaled_allocations(equilibrium_gas_exchange, c.photo, s00, c.env, c.diffusion, PrescribedLeafHumidity(), c.solver) == 0
         throws00 = ir_throw_lines(equilibrium_gas_exchange,
-            Tuple{typeof(c.photo),typeof(s00),typeof(c.env),typeof(c.diffusion),typeof(c.solver)})
+            Tuple{typeof(c.photo),typeof(s00),typeof(c.env),typeof(c.diffusion),PrescribedLeafHumidity,typeof(c.solver)})
         @test !any(s -> occursin("ArgumentError", s) || occursin("MethodError", s) ||
             occursin("LeafPhotosynthesis", s), throws00)
     end
@@ -944,9 +944,9 @@ end
     target = BallBerry(0.0, 3.4158121372075385, 1e-6)
     d = SeriesDiffusion(1.0, 0.01, 1.6, 1e6)
     env = GasExchangeEnvironment(283.15, 30.0, 10.0, 21176.925, 101325.0, 0.65, 1500.0)
-    base = equilibrium_gas_exchange(c.photo, SteadyStateStomata(target), env, d, c.bisector)
+    base = equilibrium_gas_exchange(c.photo, SteadyStateStomata(target), env, d, PrescribedLeafHumidity(), c.bisector)
     scaled = equilibrium_gas_exchange(c.photo, SteadyStateStomata(ScaledStomatalTarget(target, 1.0)),
-        env, d, c.bisector)
+        env, d, PrescribedLeafHumidity(), c.bisector)
     @test base.status != EquilibriumStomataClosed
     @test scaled.status == base.status
 end

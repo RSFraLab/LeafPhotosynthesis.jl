@@ -162,7 +162,7 @@ function check_excitation_batches(to_device, synchronize)
             Ref(case.steady),
             df,
             Ref(case.diffusion),
-            Ref(case.solver),
+            PrescribedLeafHumidity(), Ref(case.solver),
             dx,
         )
         synchronize()
@@ -172,7 +172,7 @@ function check_excitation_batches(to_device, synchronize)
                 Ref(case.steady),
                 forcings,
                 Ref(case.diffusion),
-                Ref(case.solver),
+                PrescribedLeafHumidity(), Ref(case.solver),
                 inputs,
             ),
         )
@@ -223,7 +223,7 @@ function check_excitation_batches(to_device, synchronize)
         @test !LeafPhotosynthesis.same_precision(case.leaf, first(sites), first(mismatch))
         @test_throws MethodError photosynthesize(case.leaf, first(sites), first(mismatch))
         @test_throws MethodError equilibrium_gas_exchange(
-            case.steady, first(forcings), case.diffusion, case.solver, first(mismatch),
+            case.steady, first(forcings), case.diffusion, PrescribedLeafHumidity(), case.solver, first(mismatch),
         )
         @test_throws MethodError fluorescence_inputs(p, first(sites), first(mismatch))
         # A second explicit convention can be compiled without changing the core.

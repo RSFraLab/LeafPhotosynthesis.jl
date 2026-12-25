@@ -70,13 +70,6 @@ LeafModel(; photosynthesis, stomata = NoStomatalDynamics(), oxygen = NoOxygenExc
 ) where {P,S<:SteadyStateStomata} =
     equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, diffusion, water, solver, excitation, initial_co2)
 
-@inline equilibrium_gas_exchange(
-    leaf::LeafModel{P,S}, env, diffusion, solver::EquilibriumSolver,
-    excitation::AbstractExcitation = BroadbandExcitation(),
-    initial_co2::Union{Nothing,Real} = nothing,
-) where {P,S<:SteadyStateStomata} =
-    equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, diffusion, PrescribedLeafHumidity(), solver, excitation, initial_co2)
-
 """
     leaf_tendencies(leaf, environment, stomatal_state, diffusion,
         excitation=BroadbandExcitation())
