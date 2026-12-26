@@ -10,16 +10,38 @@ Explicit no-op defaults (`NoStomatalDynamics()`, `NoOxygenExchange()`) disable
 optional processes without introducing hidden scientific parameter values. Components of
 different binary precisions are a `MethodError`.
 """
-struct LeafModel{P<:AbstractPhotosynthesis,S<:AbstractStomatalModel,O<:AbstractOxygenExchange} <:
+struct LeafModel{
+    P <: AbstractPhotosynthesis,
+    S <: AbstractStomatalModel,
+    O <: AbstractOxygenExchange,
+} <:
        AbstractLeafScalar
     photosynthesis::P
     stomata::S
     oxygen::O
-    LeafModel{P,S,O}(fields::Vararg{Any,3}) where {P<:AbstractPhotosynthesis,S<:AbstractStomatalModel,O<:AbstractOxygenExchange} =
-        new{P,S,O}(component_fields(LeafModel{P,S,O}, fields)...)
+    LeafModel{
+        P,
+        S,
+        O,
+    }(fields::Vararg{
+        Any,
+        3,
+    }) where {
+        P <: AbstractPhotosynthesis, S <: AbstractStomatalModel, O <: AbstractOxygenExchange,
+    } =
+        new{P, S, O}(component_fields(LeafModel{P, S, O}, fields)...)
 end
-LeafModel(photosynthesis::AbstractPhotosynthesis, stomata::AbstractStomatalModel, oxygen::AbstractOxygenExchange) =
-    LeafModel{typeof(photosynthesis),typeof(stomata),typeof(oxygen)}(photosynthesis, stomata, oxygen)
+LeafModel(
+    photosynthesis::AbstractPhotosynthesis, stomata::AbstractStomatalModel,
+    oxygen::AbstractOxygenExchange,
+) =
+    LeafModel{
+        typeof(photosynthesis), typeof(stomata), typeof(oxygen),
+    }(
+        photosynthesis,
+        stomata,
+        oxygen,
+    )
 LeafModel(; photosynthesis, stomata = NoStomatalDynamics(), oxygen = NoOxygenExchange()) =
     LeafModel(photosynthesis, stomata, oxygen)
 
@@ -50,7 +72,9 @@ LeafModel(; photosynthesis, stomata = NoStomatalDynamics(), oxygen = NoOxygenExc
 @inline target_conductance(leaf::LeafModel, drivers::StomatalDrivers, diffusion::SeriesDiffusion) =
     target_conductance(leaf.stomata, drivers, diffusion)
 
-@inline stomatal_tendency(leaf::LeafModel, state::StomatalState, drivers::StomatalDrivers, diffusion::SeriesDiffusion) =
+@inline stomatal_tendency(
+    leaf::LeafModel, state::StomatalState, drivers::StomatalDrivers, diffusion::SeriesDiffusion,
+) =
     stomatal_tendency(leaf.stomata, state, drivers, diffusion)
 
 @inline gas_exchange(
@@ -62,13 +86,15 @@ LeafModel(; photosynthesis, stomata = NoStomatalDynamics(), oxygen = NoOxygenExc
 ) = gas_exchange(leaf.photosynthesis, env, state, diffusion, excitation)
 
 @inline equilibrium_gas_exchange(
-    leaf::LeafModel{P,S}, env, diffusion,
-    water::Union{WaterVaporDiffusion,PrescribedLeafHumidity},
+    leaf::LeafModel{P, S}, env, diffusion,
+    water::Union{WaterVaporDiffusion, PrescribedLeafHumidity},
     solver::EquilibriumSolver,
     excitation::AbstractExcitation = BroadbandExcitation(),
-    initial_co2::Union{Nothing,Real} = nothing,
-) where {P,S<:SteadyStateStomata} =
-    equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, diffusion, water, solver, excitation, initial_co2)
+    initial_co2::Union{Nothing, Real} = nothing,
+) where {P, S <: SteadyStateStomata} =
+    equilibrium_gas_exchange(
+        leaf.photosynthesis, leaf.stomata, env, diffusion, water, solver, excitation, initial_co2,
+    )
 
 """
     leaf_tendencies(leaf, environment, stomatal_state, diffusion,
@@ -98,7 +124,7 @@ field of `gas_exchange` and `oxygen` and, through the drivers, in the outputs of
 outputs only. The humidity driver the target does not read may be `NaN`.
 """
 @inline function leaf_tendencies(
-    leaf::LeafModel{<:AbstractPhotosynthesis,<:Union{PrognosticStomata,NoStomatalDynamics}},
+    leaf::LeafModel{<:AbstractPhotosynthesis, <:Union{PrognosticStomata, NoStomatalDynamics}},
     env::GasExchangeEnvironment,
     state::StomatalState,
     diffusion::AbstractLeafDiffusion,

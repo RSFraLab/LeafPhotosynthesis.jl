@@ -2,7 +2,7 @@ using LeafPhotosynthesis: psi_maximum_photochemical_yield, dark_balanced_psii_pa
 isdefined(@__MODULE__, :read_bonan_parameters) || include(joinpath(@__DIR__, "read_parameters.jl"))
 isdefined(@__MODULE__, :write_tables) || include(joinpath(@__DIR__, "write_tables.jl"))
 
-function exact_dual_excitation(beta::FT, q_abs::FT) where {FT<:AbstractFloat}
+function exact_dual_excitation(beta::FT, q_abs::FT) where {FT <: AbstractFloat}
     half = inv(FT(2))
     if beta >= half
         q2 = beta * q_abs
@@ -14,7 +14,9 @@ function exact_dual_excitation(beta::FT, q_abs::FT) where {FT<:AbstractFloat}
 end
 
 function setup_johnson_berry_2021(::Type{FT}; capacity_scale::FT = one(FT)) where {FT}
-    settings = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "parameters", "johnson_berry_2021.toml"))
+    settings = read_bonan_parameters(
+        FT, joinpath(@__DIR__, "..", "parameters", "johnson_berry_2021.toml"),
+    )
     bio = settings["biochemistry"]
     stoich_cfg = settings["stoichiometry"]
     psii_cfg = settings["psii_rates"]
@@ -49,7 +51,8 @@ function setup_johnson_berry_2021(::Type{FT}; capacity_scale::FT = one(FT)) wher
     # Rubisco specificity S_c/o = (kc / Kc) / (ko / Ko) and O2-scaled Gamma* = 0.5 * O2 / S_c/o.
     ko_turnover = bio["rubisco_kc_turnover"] * bio["rubisco_ko_kc_ratio"]
     specificity = (bio["rubisco_kc_turnover"] / bio["kc_Pa"]) * (bio["ko_Pa"] / ko_turnover)
-    gamma_at_ref_o2 = bio["photorespiratory_co2_per_oxygenation"] * bio["reference_pressure_Pa"] / specificity
+    gamma_at_ref_o2 =
+        bio["photorespiratory_co2_per_oxygenation"] * bio["reference_pressure_Pa"] / specificity
 
     vcmax = bio["vcmax_ref"] * capacity_scale
     cyto_temp = CytochromeTemperatureResponse(;

@@ -8,8 +8,12 @@ function shapes_case(::Type{FT}) where {FT}
     case = setup_cytochrome_stress(FT)
     x = case.settings["experiment"]
     env = GasExchangeEnvironment{FT}(x["temperature_K"], x["high_light_par"],
-        x["ambient_co2_Pa"], x["oxygen_Pa"], x["pressure_Pa"], x["relative_humidity"], x["vpd_Pa"])
-    return (; case, env, site = LeafEnvironment{FT}(env.temperature, env.absorbed_par, FT(30), env.oxygen))
+        x["ambient_co2_Pa"], x["oxygen_Pa"], x["pressure_Pa"], x["relative_humidity"],
+        x["vpd_Pa"])
+    return (;
+        case, env,
+        site = LeafEnvironment{FT}(env.temperature, env.absorbed_par, FT(30), env.oxygen),
+    )
 end
 
 @testset "One result shape: gas exchange and equilibrium share the photosynthesize fields" begin
@@ -22,27 +26,42 @@ end
             exchange = gas_exchange(p, env, state, case.diffusion)
             # The gas-exchange result starts with the fields of `photosynthesize`, flat.
             @test keys(exchange)[1:length(leaf_result)] == keys(leaf_result)
-            @test keys(exchange)[length(leaf_result)+1:end] ==
-                (:surface_co2, :intercellular_co2, :biochemical_co2, :conductance, :diffusion_residual)
-            sol = equilibrium_gas_exchange(leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
+            @test keys(exchange)[(length(leaf_result) + 1):end] ==
+                  (
+                :surface_co2, :intercellular_co2, :biochemical_co2, :conductance,
+                :diffusion_residual,
+            )
+            sol = equilibrium_gas_exchange(
+                leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver,
+            )
             @test sol.status == EquilibriumConverged
             @test keys(sol.exchange) == keys(exchange)
             @test sol.exchange isa NamedTuple && all(x -> x isa FT, values(sol.exchange))
             # The solution's carbon and electron fields, including the Cytochrome diagnostics,
             # are those of the leaf at the solved biochemical-site CO₂, bit for bit.
-            at_solution = photosynthesize(p, LeafEnvironment(env.temperature, env.absorbed_par,
-                sol.exchange.biochemical_co2, env.oxygen))
+            at_solution = photosynthesize(
+                p,
+                LeafEnvironment(env.temperature, env.absorbed_par,
+                    sol.exchange.biochemical_co2, env.oxygen),
+            )
             @test NamedTuple{keys(leaf_result)}(sol.exchange) == at_solution
             # An invalid solution has the same type, with NaN in every exchange field.
-            bad = equilibrium_gas_exchange(leaf, at_ambient(env, FT(NaN)), case.diffusion, PrescribedLeafHumidity(), case.solver)
+            bad = equilibrium_gas_exchange(
+                leaf, at_ambient(env, FT(NaN)), case.diffusion, PrescribedLeafHumidity(),
+                case.solver,
+            )
             @test typeof(bad) == typeof(sol)
             @test bad.status == EquilibriumInvalidInput && all(isnan, values(bad.exchange))
             # A solution is accepted as a reused exchange, through its `exchange`.
             solved = StomatalState(sol.stomatal_conductance)
-            @test assimilation_sensitivity(p, env, solved, case.diffusion, BroadbandExcitation(), sol) ==
-                assimilation_sensitivity(p, env, solved, case.diffusion, BroadbandExcitation(), sol.exchange)
+            @test assimilation_sensitivity(
+                p, env, solved, case.diffusion, BroadbandExcitation(), sol,
+            ) ==
+                  assimilation_sensitivity(
+                p, env, solved, case.diffusion, BroadbandExcitation(), sol.exchange,
+            )
             @test keys(assimilation_sensitivity(p, env, state, case.diffusion)) ==
-                (:dco2_dgs, :dnet_assimilation_dgs)
+                  (:dco2_dgs, :dnet_assimilation_dgs)
         end
     end
 end
@@ -54,8 +73,10 @@ end
         p = case.cyto_leaf.photosynthesis
         bad_site = LeafEnvironment{FT}(-one(FT), site.absorbed_par, FT(30), site.oxygen)
         @test is_valid(photosynthesize(p, site)) && !is_valid(photosynthesize(p, bad_site))
-        @test is_valid(biochemical_turnover(p, site)) && !is_valid(biochemical_turnover(p, bad_site))
-        @test is_valid(oxygen_exchange(case.cyto_leaf, site)) && !is_valid(oxygen_exchange(case.cyto_leaf, bad_site))
+        @test is_valid(biochemical_turnover(p, site)) &&
+              !is_valid(biochemical_turnover(p, bad_site))
+        @test is_valid(oxygen_exchange(case.cyto_leaf, site)) &&
+              !is_valid(oxygen_exchange(case.cyto_leaf, bad_site))
         @test is_valid(gas_exchange(p, env, state, case.diffusion))
         @test !is_valid(gas_exchange(p, env, StomatalState(FT(-1)), case.diffusion))
         @test is_valid(assimilation_sensitivity(p, env, state, case.diffusion))
@@ -78,20 +99,31 @@ end
         @test is_valid((; a = one(FT), b = (; c = one(FT), d = nothing)))
         @test !is_valid((; a = one(FT), b = (; c = FT(NaN), d = nothing)))
         # Equilibrium statuses.
-        sol = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
+        sol = equilibrium_gas_exchange(
+            case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), case.solver,
+        )
         @test is_valid(sol)
         short = EquilibriumSolver(case.solver.method, case.solver.co2_atol, case.solver.co2_rtol,
             case.solver.flux_atol, case.solver.flux_rtol, 1)
-        limited = equilibrium_gas_exchange(case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), short)
+        limited = equilibrium_gas_exchange(
+            case.cyto_leaf, env, case.diffusion, PrescribedLeafHumidity(), short,
+        )
         @test limited.status == EquilibriumIterationLimit && !is_valid(limited)
-        closed = LeafPhotosynthesis.EquilibriumSolution(sol.exchange, zero(FT), zero(FT), zero(FT), 0, EquilibriumStomataClosed)
+        closed = LeafPhotosynthesis.EquilibriumSolution(
+            sol.exchange, zero(FT), zero(FT), zero(FT), 0, EquilibriumStomataClosed,
+        )
         @test is_valid(closed)
         # Fluorescence: lit and dark are valid, a PAM result only when lit.
         inputs = fluorescence_inputs(p, site)
         lit = fluorescence(case.jb_connected, inputs)
-        dark = fluorescence(case.jb_connected, CoupledPhotosystemInputs{FT}(0.0, 0.0, 0.0, 0.0, 1.0))
-        invalid = fluorescence(case.jb_connected, CoupledPhotosystemInputs{FT}(-1.0, 0.0, 0.0, 0.0, 1.0))
-        @test is_valid(lit) && is_valid(dark) && dark.status == FluorescenceDark && !is_valid(invalid)
+        dark = fluorescence(
+            case.jb_connected, CoupledPhotosystemInputs{FT}(0.0, 0.0, 0.0, 0.0, 1.0),
+        )
+        invalid = fluorescence(
+            case.jb_connected, CoupledPhotosystemInputs{FT}(-1.0, 0.0, 0.0, 0.0, 1.0),
+        )
+        @test is_valid(lit) && is_valid(dark) && dark.status == FluorescenceDark &&
+              !is_valid(invalid)
         c3_inputs = fluorescence_inputs(case.fvcb_leaf.photosynthesis, site)
         @test is_valid(fluorescence(case.cotton_fl, c3_inputs))
         @test is_valid(fluorescence(case.cotton_fl, PSIIFluxInputs{FT}(0.0, 0.0)))
@@ -111,26 +143,40 @@ end
         cold = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver)
         @test all(is_valid, cold) && all(s -> s.iterations > 1, cold)
         previous = [s.exchange.biochemical_co2 for s in cold]
-        warm = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous)
+        warm = equilibrium_gas_exchange.(
+            leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous,
+        )
         @test all(is_valid, warm)
         # Each leaf starts from its own value: one iteration confirms it.
         @test all(s -> s.iterations == 1, warm)
         @test all(isapprox(w.exchange.biochemical_co2, c.exchange.biochemical_co2;
             atol = 4solver.co2_atol, rtol = 4solver.co2_rtol) for (w, c) in zip(warm, cold))
         # One shared warm start broadcasts as a scalar.
-        shared = equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous[2])
+        shared = equilibrium_gas_exchange.(
+            leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), previous[2],
+        )
         @test shared[2].iterations == 1 && all(is_valid, shared)
         # `nothing` is the cold start; a dual over the model's precision is accepted.
-        @test equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), nothing) ==
-            equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver)
+        @test equilibrium_gas_exchange(
+            leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), nothing,
+        ) ==
+              equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver)
         # Another number type is a MethodError, never silently ignored.
         other = FT === Float32 ? Float64 : Float32
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), 30)
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), other(30))
-        @test_throws MethodError equilibrium_gas_exchange(leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), "30")
-        @test_throws MethodError equilibrium_gas_exchange(leaf.photosynthesis, leaf.stomata, env, d, PrescribedLeafHumidity(), solver,
+        @test_throws MethodError equilibrium_gas_exchange(
+            leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), 30,
+        )
+        @test_throws MethodError equilibrium_gas_exchange(
+            leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), other(30),
+        )
+        @test_throws MethodError equilibrium_gas_exchange(
+            leaf, env, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(), "30",
+        )
+        @test_throws MethodError equilibrium_gas_exchange(
+            leaf.photosynthesis, leaf.stomata, env, d, PrescribedLeafHumidity(), solver,
             BroadbandExcitation(), 30)
-        @test_throws MethodError equilibrium_gas_exchange.(leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(),
+        @test_throws MethodError equilibrium_gas_exchange.(
+            leaf, envs, d, PrescribedLeafHumidity(), solver, BroadbandExcitation(),
             other.(previous))
     end
 end
@@ -149,7 +195,7 @@ end
         kc = 1.0, ko = 1.0, gamma_star = 1.0)
     law = ConstantResponse(1.0)
     @test C3TemperatureResponse(law, law, law, law, law, PrescribedCompensationPoint(law)) isa
-        C3TemperatureResponse
+          C3TemperatureResponse
     @test_throws MethodError C3TemperatureResponse(law, law, law, law, law, MinimumLimitation())
     @test_throws MethodError CytochromeTemperatureResponse(law, law, law, law, law, law, law, 1.0)
     @test_throws MethodError ElectronTransportParameters(0.5, 0.8, SignedAssimilation())
@@ -163,7 +209,7 @@ end
     @test NonnegativeAssimilation() isa LeafPhotosynthesis.AbstractAssimilationSign
     @test CytochromeCapacity(1.0, law) isa LeafPhotosynthesis.AbstractTemperatureResponse
     @test PeakedArrhenius(Arrhenius(1.0, 6e4, 298.15, 8.314), 2e5, 650.0) isa
-        LeafPhotosynthesis.AbstractTemperatureResponse
+          LeafPhotosynthesis.AbstractTemperatureResponse
 end
 
 @testset "LeafModel forms of the stomatal and fluorescence functions" begin
@@ -172,10 +218,12 @@ end
         steady = case.cyto_leaf
         drivers = StomatalDrivers{FT}(10.0, 30.0, env.pressure, env.relative_humidity, env.vpd)
         @test target_conductance(steady, drivers, case.diffusion) ==
-            target_conductance(steady.stomata.target, drivers, case.diffusion)
+              target_conductance(steady.stomata.target, drivers, case.diffusion)
         @test fluorescence_inputs(steady, site) == fluorescence_inputs(steady.photosynthesis, site)
         # A steady-state leaf has no tendency.
-        @test_throws MethodError leaf_tendencies(steady, env, StomatalState(FT(0.2)), case.diffusion)
+        @test_throws MethodError leaf_tendencies(
+            steady, env, StomatalState(FT(0.2)), case.diffusion,
+        )
     end
 end
 

@@ -30,16 +30,16 @@ Select the lower root of ``θ r^2 - (a + b) r + a b = 0`` for empirical curvatur
 
 Throws `ArgumentError` if `curvature` lies outside `(0, 1]`.
 """
-Base.@kwdef struct QuadraticLimitation{FT<:Real} <: AbstractColimitation
+Base.@kwdef struct QuadraticLimitation{FT <: Real} <: AbstractColimitation
     curvature::FT
-    function QuadraticLimitation{FT}(fields::Vararg{Any,1}) where {FT<:Real}
+    function QuadraticLimitation{FT}(fields::Vararg{Any, 1}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, QuadraticLimitation{FT}, fields)...)
         is_positive(p.curvature) && is_at_most(p.curvature, one(p.curvature)) ||
             throw(ArgumentError("curvature must lie in (0, 1]"))
         return p
     end
 end
-QuadraticLimitation(fields::Vararg{Real,1}) =
+QuadraticLimitation(fields::Vararg{Real, 1}) =
     QuadraticLimitation{scalar_type(QuadraticLimitation, fields...)}(fields...)
 
 """
@@ -68,7 +68,8 @@ end
 
 @inline function colimit(a, b, l::SerialLimitation)
     require_compatible(colimit, a, b, l)
-    (isnan(a) || isnan(b) || primal_scalar(a) < zero(primal_scalar(a)) || primal_scalar(b) < zero(primal_scalar(b))) &&
+    (isnan(a) || isnan(b) || primal_scalar(a) < zero(primal_scalar(a)) ||
+     primal_scalar(b) < zero(primal_scalar(b))) &&
         return oftype(a + b, NaN)
     isinf(a) && return oftype(a + b, b)
     isinf(b) && return oftype(a + b, a)

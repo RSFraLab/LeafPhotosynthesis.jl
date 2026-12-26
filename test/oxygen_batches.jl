@@ -13,7 +13,9 @@
         turnover = biochemical_turnover(leaf, site),
         oxygen = oxygen_exchange(leaf, site),
         prognostic = leaf_tendencies(leaf, env, state, diffusion),
-        equilibrium = equilibrium_gas_exchange(steady, env, diffusion, PrescribedLeafHumidity(), solver),
+        equilibrium = equilibrium_gas_exchange(
+            steady, env, diffusion, PrescribedLeafHumidity(), solver,
+        ),
         sensitivity = assimilation_sensitivity(leaf.photosynthesis, env, state, diffusion),
     )
 end
@@ -23,7 +25,7 @@ function check_oxygen_batches(to_device, synchronize_device)
         case = setup_oxygen_response(FT)
         x, v = case.settings["experiment"], case.settings["validation"]
         key = FT === Float32 ? "float32" : "float64"
-        rtol, atol = FT(v[key*"_relative_tolerance"]), FT(v[key*"_flux_absolute_tolerance"])
+        rtol, atol = FT(v[key * "_relative_tolerance"]), FT(v[key * "_flux_absolute_tolerance"])
         e = case.environment
         envs = [
             GasExchangeEnvironment(

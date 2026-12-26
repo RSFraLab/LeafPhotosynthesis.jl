@@ -28,15 +28,15 @@ abstract type AbstractQuenching{FT} <: AbstractLeafScalar end
 Represent a constant, nonnegative, dimensionless regulated heat-dissipation rate
 `rate` (`K_N ≥ 0`) sharing the normalization of `K_F` and `K_D`.
 """
-Base.@kwdef struct ConstantQuenching{FT<:Real} <: AbstractQuenching{FT}
+Base.@kwdef struct ConstantQuenching{FT <: Real} <: AbstractQuenching{FT}
     rate::FT
-    function ConstantQuenching{FT}(fields::Vararg{Any,1}) where {FT<:Real}
+    function ConstantQuenching{FT}(fields::Vararg{Any, 1}) where {FT <: Real}
         q = new{FT}(continuous_fields(FT, ConstantQuenching{FT}, fields)...)
         is_nonnegative(q.rate) || throw(ArgumentError("Invalid quenching rate"))
         return q
     end
 end
-ConstantQuenching(fields::Vararg{Real,1}) =
+ConstantQuenching(fields::Vararg{Real, 1}) =
     ConstantQuenching{scalar_type(ConstantQuenching, fields...)}(fields...)
 
 """
@@ -60,18 +60,19 @@ Parameterize instantaneous empirical feedback quenching (van der Tol et al. 2014
 ``K_N(x) = K_{N,\\max} (1 + β) x^α / (β + x^α)``, with `maximum_rate ≥ 0`,
 `exponent` (`α > 0`), and `half_saturation` (`β > 0`).
 """
-Base.@kwdef struct SaturationQuenching{FT<:Real} <: AbstractQuenching{FT}
+Base.@kwdef struct SaturationQuenching{FT <: Real} <: AbstractQuenching{FT}
     maximum_rate::FT
     exponent::FT
     half_saturation::FT
-    function SaturationQuenching{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function SaturationQuenching{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         q = new{FT}(continuous_fields(FT, SaturationQuenching{FT}, fields)...)
-        is_nonnegative(q.maximum_rate) && is_positive(q.exponent) && is_positive(q.half_saturation) ||
+        is_nonnegative(q.maximum_rate) && is_positive(q.exponent) &&
+        is_positive(q.half_saturation) ||
             throw(ArgumentError("Invalid saturation-quenching parameters"))
         return q
     end
 end
-SaturationQuenching(fields::Vararg{Real,3}) =
+SaturationQuenching(fields::Vararg{Real, 3}) =
     SaturationQuenching{scalar_type(SaturationQuenching, fields...)}(fields...)
 
 @inline function quenching_rate(q::SaturationQuenching, saturation)
@@ -100,17 +101,17 @@ and roundoff allowance `yield_tolerance` (`≥ 0`).
 Consumes realized linear electron flow and PSII excitation; PSI emission and
 within-leaf spectral escape are modeled separately.
 """
-Base.@kwdef struct RateCompetitionFluorescence{FT<:Real,Q<:AbstractQuenching{FT}} <:
-       AbstractFluorescence
+Base.@kwdef struct RateCompetitionFluorescence{FT <: Real, Q <: AbstractQuenching{FT}} <:
+                   AbstractFluorescence
     fluorescence_rate::FT
     constitutive_heat_rate::FT
     maximum_photochemical_rate::FT
     quenching::Q
     yield_tolerance::FT
-    function RateCompetitionFluorescence{FT,Q}(
-        fields::Vararg{Any,5},
-    ) where {FT<:Real,Q<:AbstractQuenching{FT}}
-        p = new{FT,Q}(continuous_fields(FT, RateCompetitionFluorescence{FT,Q}, fields)...)
+    function RateCompetitionFluorescence{FT, Q}(
+        fields::Vararg{Any, 5},
+    ) where {FT <: Real, Q <: AbstractQuenching{FT}}
+        p = new{FT, Q}(continuous_fields(FT, RateCompetitionFluorescence{FT, Q}, fields)...)
         kf, kd, kp = p.fluorescence_rate, p.constitutive_heat_rate, p.maximum_photochemical_rate
         total = kf + kd + kp
         maximum_yield = kp / total
@@ -135,7 +136,7 @@ function RateCompetitionFluorescence(
     maximum_photochemical_rate::Real,
     quenching::AbstractQuenching{FTQ},
     yield_tolerance::Real,
-) where {FTQ<:Real}
+) where {FTQ <: Real}
     FT = scalar_type(
         RateCompetitionFluorescence,
         fluorescence_rate,
@@ -145,7 +146,7 @@ function RateCompetitionFluorescence(
         yield_tolerance,
     )
     q = quenching isa AbstractQuenching{FT} ? quenching : with_precision(FT, quenching)
-    return RateCompetitionFluorescence{FT,typeof(q)}(
+    return RateCompetitionFluorescence{FT, typeof(q)}(
         fluorescence_rate, constitutive_heat_rate, maximum_photochemical_rate, q, yield_tolerance,
     )
 end
@@ -167,13 +168,13 @@ Compute the unquenched maximum PSII photochemical yield
 Store PSII-delivered photon flux `psii_excitation` and realized `linear_electron_flow`
 [μmol m⁻² one-sided leaf s⁻¹] for [`RateCompetitionFluorescence`](@ref).
 """
-Base.@kwdef struct PSIIFluxInputs{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PSIIFluxInputs{FT <: Real} <: AbstractLeafScalar
     psii_excitation::FT
     linear_electron_flow::FT
-    PSIIFluxInputs{FT}(fields::Vararg{Any,2}) where {FT<:Real} =
+    PSIIFluxInputs{FT}(fields::Vararg{Any, 2}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, PSIIFluxInputs{FT}, fields)...)
 end
-PSIIFluxInputs(fields::Vararg{Real,2}) =
+PSIIFluxInputs(fields::Vararg{Real, 2}) =
     PSIIFluxInputs{scalar_type(PSIIFluxInputs, fields...)}(fields...)
 
 """
@@ -228,7 +229,7 @@ Store scalar PSII rate-competition diagnostics for [`RateCompetitionFluorescence
 prior to within-leaf optical escape. Check [`is_valid`](@ref) before consuming outputs;
 `boundary_roundoff` flags tolerated roundoff above the maximum photochemical yield.
 """
-Base.@kwdef struct RateCompetitionResult{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct RateCompetitionResult{FT <: Real} <: AbstractLeafScalar
     status::FluorescenceStatus
     boundary_roundoff::Bool
     photon_flux::FT
@@ -238,10 +239,12 @@ Base.@kwdef struct RateCompetitionResult{FT<:Real} <: AbstractLeafScalar
     regulated_heat_yield::FT
     photochemical_rate::FT
     quenching_rate::FT
-    RateCompetitionResult{FT}(fields::Vararg{Any,9}) where {FT<:Real} =
+    RateCompetitionResult{FT}(fields::Vararg{Any, 9}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, RateCompetitionResult{FT}, fields)...)
 end
-RateCompetitionResult(status::FluorescenceStatus, boundary_roundoff::Bool, scalars::Vararg{Real,7}) =
+RateCompetitionResult(
+    status::FluorescenceStatus, boundary_roundoff::Bool, scalars::Vararg{Real, 7},
+) =
     RateCompetitionResult{scalar_type(RateCompetitionResult, scalars...)}(
         status, boundary_roundoff, scalars...,
     )
@@ -271,13 +274,14 @@ Out-of-domain values do not throw: they give a result whose `status`
 @inline function fluorescence(
     p::RateCompetitionFluorescence{FTP},
     x::PSIIFluxInputs{FTX},
-) where {FTP<:Real,FTX<:Real}
+) where {FTP <: Real, FTX <: Real}
     require_compatible(fluorescence, p, x)
     S = promote_type(FTP, FTX)
     q, j = S(x.psii_excitation), S(x.linear_electron_flow)
     is_nonnegative(q) && is_nonnegative(j) ||
         return unavailable_fluorescence(S, FluorescenceInvalidInput)
-    is_zero(q) && return unavailable_fluorescence(S, is_zero(j) ? FluorescenceDark : FluorescenceInvalidInput)
+    is_zero(q) &&
+        return unavailable_fluorescence(S, is_zero(j) ? FluorescenceDark : FluorescenceInvalidInput)
     phi = j / q
     phi0 = S(maximum_photochemical_yield(p))
     isfinite(phi) && exceeds(one(S), phi) && is_at_most(phi - phi0, p.yield_tolerance) ||
@@ -319,10 +323,10 @@ domain gives `NaN` electron flows. After solving gas exchange, check the result 
 never ambient CO₂.
 """
 @inline function fluorescence_inputs(
-    p::C3Photosynthesis{T,E,S,L,SignedAssimilation},
+    p::C3Photosynthesis{T, E, S, L, SignedAssimilation},
     site::LeafEnvironment{FT},
     excitation::AbstractExcitation = BroadbandExcitation(),
-) where {T,E,S,L,FT<:Real}
+) where {T, E, S, L, FT <: Real}
     require_compatible(fluorescence_inputs, p, site, excitation)
     turnover = biochemical_turnover(p, site, excitation)
     q2 = psii_excitation(p.electron_transport, site.absorbed_par, excitation)
@@ -340,7 +344,7 @@ Return the low-light (`Q₂ → 0`) PSII photochemical yield implied by `model` 
 its selected [`AbstractQuenching`](@ref) law.
 """
 function fluorescence_low_light_yield(
-    p::RateCompetitionFluorescence{FT,<:ConstantQuenching},
+    p::RateCompetitionFluorescence{FT, <:ConstantQuenching},
 ) where {FT}
     return p.maximum_photochemical_rate / (
         p.maximum_photochemical_rate +
@@ -350,7 +354,7 @@ function fluorescence_low_light_yield(
     )
 end
 fluorescence_low_light_yield(
-    p::RateCompetitionFluorescence{FT,<:SaturationQuenching},
+    p::RateCompetitionFluorescence{FT, <:SaturationQuenching},
 ) where {FT} = maximum_photochemical_yield(p)
 
 """
@@ -367,7 +371,7 @@ parameters of `electron_transport` (or `photosynthesis`) are consistent with
 function validate_fluorescence_coupling(
     p::RateCompetitionFluorescence{FTP},
     e::ElectronTransportParameters{FTE},
-) where {FTP<:Real,FTE<:Real}
+) where {FTP <: Real, FTE <: Real}
     require_compatible(validate_fluorescence_coupling, p, e)
     S = promote_type(FTP, FTE)
     expected = S(fluorescence_low_light_yield(p))

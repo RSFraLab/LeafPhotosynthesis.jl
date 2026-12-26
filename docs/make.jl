@@ -26,7 +26,9 @@ gallery = GalleryData.write_gallery_data(GENERATED)
 GalleryData.check_gallery_data(gallery, GENERATED,
     joinpath(DOCS, "src", "public", "leaf"), joinpath(DOCS, "src"))
 
-DocMeta.setdocmeta!(LeafPhotosynthesis, :DocTestSetup, :(using LeafPhotosynthesis); recursive = true)
+DocMeta.setdocmeta!(
+    LeafPhotosynthesis, :DocTestSetup, :(using LeafPhotosynthesis); recursive = true,
+)
 
 const PAGES = Any[
     "Home" => "index.md",
@@ -82,7 +84,9 @@ end
 makedocs(;
     sitename = "LeafPhotosynthesis.jl",
     modules = [LeafPhotosynthesis],
-    remotes = Dict(dirname(DOCS) => (Documenter.Remotes.GitHub("RSFraLab", "LeafPhotosynthesis.jl"), "main")),
+    remotes = Dict(dirname(DOCS) => (
+        Documenter.Remotes.GitHub("RSFraLab", "LeafPhotosynthesis.jl"), "main",
+    )),
     format,
     pages = PAGES,
     clean = true,

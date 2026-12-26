@@ -5,7 +5,9 @@ include("../examples/core_exchange.jl")
 
 function threaded_equilibrium!(output, leaf, input, diffusion, solver)
     Threads.@threads :static for i in eachindex(input)
-        @inbounds output[i] = equilibrium_gas_exchange(leaf, input[i], diffusion, PrescribedLeafHumidity(), solver)
+        @inbounds output[i] = equilibrium_gas_exchange(
+            leaf, input[i], diffusion, PrescribedLeafHumidity(), solver,
+        )
     end
     return output
 end
@@ -13,11 +15,17 @@ end
 function measure_equilibrium(leaf, pattern, d, solver, settings)
     n = settings["batch_size"]
     input = [pattern[mod1(i, length(pattern))] for i in 1:n]
-    output = [equilibrium_gas_exchange(leaf, first(pattern), d, PrescribedLeafHumidity(), solver) for _ in 1:n]
+    output = [
+        equilibrium_gas_exchange(
+            leaf, first(pattern), d, PrescribedLeafHumidity(), solver,
+        ) for _ in 1:n
+    ]
     threaded_equilibrium!(output, leaf, input, d, solver)
     all(is_valid, output) || error("CPU equilibrium failed")
-    cpu = minimum([@elapsed threaded_equilibrium!(output, leaf, input, d, solver)
-        for _ in 1:settings["cpu_samples"]])
+    cpu = minimum([
+        @elapsed threaded_equilibrium!(output, leaf, input, d, solver)
+        for _ in 1:settings["cpu_samples"]
+    ])
     cpu_iterations = sum(r.iterations for r in output) / n
     cpu_max_iterations = maximum(r.iterations for r in output)
     indices = unique(round.(Int, range(1, n; length = length(pattern))))
@@ -32,12 +40,16 @@ function measure_equilibrium(leaf, pattern, d, solver, settings)
         copyto!(device_input, input)
         CUDA.synchronize()
     end
-    broadcast!(equilibrium_gas_exchange, device_output, Ref(leaf), device_input, Ref(d), Ref(solver))
+    broadcast!(
+        equilibrium_gas_exchange, device_output, Ref(leaf), device_input, Ref(d), Ref(solver),
+    )
     CUDA.synchronize()
     copyto!(output, device_output)
     CUDA.synchronize()
-    gpu = minimum([CUDA.@elapsed broadcast!(equilibrium_gas_exchange, device_output,
-        Ref(leaf), device_input, Ref(d), Ref(solver)) for _ in 1:settings["gpu_samples"]])
+    gpu = minimum([
+        CUDA.@elapsed broadcast!(equilibrium_gas_exchange, device_output,
+            Ref(leaf), device_input, Ref(d), Ref(solver)) for _ in 1:settings["gpu_samples"]
+    ])
     download = @elapsed begin
         copyto!(output, device_output)
         CUDA.synchronize()
@@ -51,7 +63,9 @@ function measure_equilibrium(leaf, pattern, d, solver, settings)
     gpu_max_iterations = maximum(r.iterations for r in output)
     CUDA.unsafe_free!(device_input)
     CUDA.unsafe_free!(device_output)
-    return (; precision = string(typeof(first(pattern).temperature)), method = string(nameof(typeof(solver.method))),
+    return (;
+        precision = string(typeof(first(pattern).temperature)),
+        method = string(nameof(typeof(solver.method))),
         leaves = n, cpu_threads = Threads.nthreads(), cpu_seconds = cpu, gpu_seconds = gpu,
         upload_seconds = upload, download_seconds = download, cpu_iterations, cpu_max_iterations,
         gpu_iterations, gpu_max_iterations, threaded_speedup = cpu / gpu)
@@ -61,20 +75,37 @@ function main(path)
     CUDA.functional(true) || error("A functional CUDA device is required")
     CUDA.allowscalar(false)
     settings = TOML.parsefile(joinpath(@__DIR__, "workload.toml"))["equilibrium"]
-    println("GPU: ", CUDA.name(CUDA.device()), "; Julia ", VERSION, "; CPU threads: ", Threads.nthreads())
+    println(
+        "GPU: ", CUDA.name(CUDA.device()), "; Julia ", VERSION, "; CPU threads: ",
+        Threads.nthreads(),
+    )
     mkpath(dirname(abspath(path)))
     open(path, "w") do io
         header_written = false
         for FT in (Float32, Float64)
-            p = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "examples", "parameters", "bonan_11_1.toml"))
-            s = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "examples", "parameters", "core_exchange.toml"))
+            p = read_bonan_parameters(
+                FT, joinpath(@__DIR__, "..", "examples", "parameters", "bonan_11_1.toml"),
+            )
+            s = read_bonan_parameters(
+                FT, joinpath(@__DIR__, "..", "examples", "parameters", "core_exchange.toml"),
+            )
             base, d = core_leaf(FT, p, s)
-            leaf = LeafModel(; photosynthesis = base.photosynthesis, stomata = SteadyStateStomata(base.stomata.target))
+            leaf = LeafModel(;
+                photosynthesis = base.photosynthesis,
+                stomata = SteadyStateStomata(base.stomata.target),
+            )
             env = core_environment(FT, p, s)
-            pattern = [GasExchangeEnvironment(FT(t), FT(light), FT(ca), env.oxygen,
-                env.pressure, env.relative_humidity, FT(vpd)) for t in settings["temperature"]
-                for light in settings["absorbed_par"] for ca in settings["ambient_co2"] for vpd in settings["vpd"]]
-            for method in (SafeguardedNewton(; bisection_interval = Int(s["solver"]["bisection_interval"])), Bisection())
+            pattern = [
+                GasExchangeEnvironment(FT(t), FT(light), FT(ca), env.oxygen,
+                    env.pressure, env.relative_humidity, FT(vpd)) for
+                t in settings["temperature"]
+                for light in settings["absorbed_par"] for ca in settings["ambient_co2"] for
+                vpd in settings["vpd"]
+            ]
+            for method in (
+                SafeguardedNewton(; bisection_interval = Int(s["solver"]["bisection_interval"])),
+                Bisection(),
+            )
                 solver = core_solver(FT, s; method)
                 result = measure_equilibrium(leaf, pattern, d, solver, settings)
                 if !header_written

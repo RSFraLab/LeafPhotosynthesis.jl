@@ -7,17 +7,17 @@ Specify pulse-amplitude modulated (PAM) fluorometer detector weights
 PSII and PSI fluorescence yields to apparent detector levels `F / S`
 (Johnson & Berry 2021, Eqs. 38–42).
 """
-Base.@kwdef struct PAMFluorescenceObserver{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PAMFluorescenceObserver{FT <: Real} <: AbstractLeafScalar
     psii_sensitivity::FT
     psi_sensitivity::FT
-    function PAMFluorescenceObserver{FT}(fields::Vararg{Any,2}) where {FT<:Real}
+    function PAMFluorescenceObserver{FT}(fields::Vararg{Any, 2}) where {FT <: Real}
         o = new{FT}(continuous_fields(FT, PAMFluorescenceObserver{FT}, fields)...)
         is_positive(o.psii_sensitivity) && is_nonnegative(o.psi_sensitivity) ||
             throw(ArgumentError("PAMFluorescenceObserver requires finite psii_sensitivity > 0 and psi_sensitivity ≥ 0"))
         return o
     end
 end
-PAMFluorescenceObserver(fields::Vararg{Real,2}) =
+PAMFluorescenceObserver(fields::Vararg{Real, 2}) =
     PAMFluorescenceObserver{scalar_type(PAMFluorescenceObserver, fields...)}(fields...)
 
 """
@@ -43,13 +43,15 @@ checked (the result is `NaN` for a negative or non-finite yield, `alpha_psii ≤
     psii_fluorescence_yield::Real,
     alpha_psi::Real,
     psi_fluorescence_yield::Real,
-) where {FTO<:Real}
+) where {FTO <: Real}
     _, a2, f2, a1, f1 = promote_compatible(
-        detector_level, zero(FTO), alpha_psii, psii_fluorescence_yield, alpha_psi, psi_fluorescence_yield,
+        detector_level, zero(FTO), alpha_psii, psii_fluorescence_yield, alpha_psi,
+        psi_fluorescence_yield,
     )
     S = typeof(a2)
     level = (a2 * f2) * S(observer.psii_sensitivity) + (a1 * f1) * S(observer.psi_sensitivity)
-    valid = is_positive(a2) && is_nonnegative(a1) && is_nonnegative(f2) && is_nonnegative(f1) &&
+    valid =
+        is_positive(a2) && is_nonnegative(a1) && is_nonnegative(f2) && is_nonnegative(f1) &&
         is_finite(level)
     return valid ? level : S(NaN)
 end
@@ -65,7 +67,7 @@ pulse-ratio indices (`apparent_photochemical_yield`, `apparent_regulated_heat_yi
 Check [`is_valid`](@ref) before consuming fields; non-lit states carry `NaN` fields without
 throwing on GPU devices.
 """
-Base.@kwdef struct PAMFluorescenceResult{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PAMFluorescenceResult{FT <: Real} <: AbstractLeafScalar
     status::FluorescenceStatus
     fs::FT
     fm_dark::FT
@@ -78,10 +80,10 @@ Base.@kwdef struct PAMFluorescenceResult{FT<:Real} <: AbstractLeafScalar
     apparent_npq::FT
     qp::FT
     ql::FT
-    PAMFluorescenceResult{FT}(fields::Vararg{Any,12}) where {FT<:Real} =
+    PAMFluorescenceResult{FT}(fields::Vararg{Any, 12}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, PAMFluorescenceResult{FT}, fields)...)
 end
-PAMFluorescenceResult(status::FluorescenceStatus, scalars::Vararg{Real,11}) =
+PAMFluorescenceResult(status::FluorescenceStatus, scalars::Vararg{Real, 11}) =
     PAMFluorescenceResult{scalar_type(PAMFluorescenceResult, scalars...)}(status, scalars...)
 
 @inline is_valid(r::PAMFluorescenceResult) = r.status == FluorescenceLit
@@ -109,7 +111,7 @@ returning `NaN` fields on invalid cross-sections without throwing.
     fl::CytochromeFluorescence{FTF},
     alpha_psii_dark::FT2,
     alpha_psi_dark::FT1,
-) where {FTO<:Real,FTF<:Real,FT2<:Real,FT1<:Real}
+) where {FTO <: Real, FTF <: Real, FT2 <: Real, FT1 <: Real}
     _, _, a2_d, a1_d = promote_compatible(
         dark_pam_levels, zero(FTO), zero(FTF), alpha_psii_dark, alpha_psi_dark,
     )
@@ -135,7 +137,8 @@ returning `NaN` fields on invalid cross-sections without throwing.
 
     fm = S((a2_d * phi_f2_fm) * eps2 + (a1_d * phi_f1_closed) * eps1)
     fo = S((a2_d * phi_f2_fo) * eps2 + (a1_d * phi_f1_open) * eps1)
-    psi_diff = S(phi_f1_closed * ((psi.maximum_photochemical_rate - psi.closed_quenching_rate) / s1_open))
+    psi_diff =
+        S(phi_f1_closed * ((psi.maximum_photochemical_rate - psi.closed_quenching_rate) / s1_open))
     fv = S(
         (a2_d * (phi_f2_fm * S(psii.maximum_photochemical_rate / s2_open))) * eps2 +
         (a1_d * psi_diff) * eps1,
@@ -164,7 +167,15 @@ cross-sections `(alpha_psii, alpha_psi)`, and dark-reference cross-sections
     alpha_psi::FT1,
     alpha_psii_dark::FT2D = alpha_psii,
     alpha_psi_dark::FT1D = alpha_psi,
-) where {FTO<:Real,FTF<:Real,FTR<:Real,FT2<:Real,FT1<:Real,FT2D<:Real,FT1D<:Real}
+) where {
+    FTO <: Real,
+    FTF <: Real,
+    FTR <: Real,
+    FT2 <: Real,
+    FT1 <: Real,
+    FT2D <: Real,
+    FT1D <: Real,
+}
     _, _, _, a2, a1, a2_d, a1_d = promote_compatible(
         pam_fluorescence,
         zero(FTO), zero(FTF), zero(FTR),
@@ -183,7 +194,8 @@ cross-sections `(alpha_psii, alpha_psi)`, and dark-reference cross-sections
     eps1 = S(observer.psi_sensitivity)
     kn = S(result.psii_quenching_rate)
 
-    s2_closed_dark = S(psii.fluorescence_rate + psii.constitutive_heat_rate + psii.sustained_quenching_rate)
+    s2_closed_dark =
+        S(psii.fluorescence_rate + psii.constitutive_heat_rate + psii.sustained_quenching_rate)
     s2_open_dark = S(s2_closed_dark + psii.maximum_photochemical_rate)
     s2_closed_light = s2_closed_dark + kn
     s_scale = max(s2_closed_light, S(psii.maximum_photochemical_rate))
@@ -204,17 +216,22 @@ cross-sections `(alpha_psii, alpha_psi)`, and dark-reference cross-sections
     fo_dark = (a2_d * phi_f2_fo_dark) * eps2 + (a1_d * phi_f1_open) * eps1
     fm_prime = (a2 * phi_f2_fmp) * eps2 + (a1 * phi_f1_closed) * eps1
     fo_prime = (a2 * phi_f2_fop) * eps2 + (a1 * phi_f1_open) * eps1
-    fs = (a2 * S(result.psii_fluorescence_yield)) * eps2 +
-         (a1 * S(result.psi_fluorescence_yield)) * eps1
+    fs =
+        (a2 * S(result.psii_fluorescence_yield)) * eps2 +
+        (a1 * S(result.psi_fluorescence_yield)) * eps1
 
-    psi_closed_minus_open = phi_f1_closed *
+    psi_closed_minus_open =
+        phi_f1_closed *
         ((S(psi.maximum_photochemical_rate) - S(psi.closed_quenching_rate)) / s1_open)
-    fmp_minus_fop = (a2 * (phi_f2_fmp * kp2_frac_light)) * eps2 +
+    fmp_minus_fop =
+        (a2 * (phi_f2_fmp * kp2_frac_light)) * eps2 +
         (a1 * psi_closed_minus_open) * eps1
-    fmp_minus_fs = (a2 * (S(result.psii_photochemical_yield) * phi_f2_fmp)) * eps2 +
+    fmp_minus_fs =
+        (a2 * (S(result.psii_photochemical_yield) * phi_f2_fmp)) * eps2 +
         (a1 * (S(result.psi_open_fraction) * psi_closed_minus_open)) * eps1
-    fm_minus_fmp = ((a2_d - a2) * phi_f2_fm_dark +
-        a2 * (phi_f2_fm_dark * (kn / s2_closed_light))) * eps2 +
+    fm_minus_fmp =
+        ((a2_d - a2) * phi_f2_fm_dark +
+         a2 * (phi_f2_fm_dark * (kn / s2_closed_light))) * eps2 +
         ((a1_d - a1) * phi_f1_closed) * eps1
 
     phi_p_app = fmp_minus_fs / fm_prime
@@ -224,8 +241,11 @@ cross-sections `(alpha_psii, alpha_psi)`, and dark-reference cross-sections
     qp = fmp_minus_fs / fmp_minus_fop
     ql = qp * (fo_prime / fs)
 
-    all(isfinite, (fs, fm_dark, fo_dark, fm_prime, fo_prime,
-                   phi_p_app, phi_n_app, phi_df_app, npq_app, qp, ql)) ||
+    all(
+        isfinite,
+        (fs, fm_dark, fo_dark, fm_prime, fo_prime,
+            phi_p_app, phi_n_app, phi_df_app, npq_app, qp, ql),
+    ) ||
         return unavailable_pam_fluorescence(S, FluorescenceIncompatibleRates)
 
     return PAMFluorescenceResult{S}(

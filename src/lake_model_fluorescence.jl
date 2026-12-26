@@ -20,23 +20,24 @@ linear electron flow as inputs ([`PSIIOpenFractionInputs`](@ref), or the
 linear electron flow. Only PSII is described: PSI emission and within-leaf or canopy escape
 are outside the model.
 """
-Base.@kwdef struct LakeModelFluorescence{FT<:Real} <: AbstractFluorescence
+Base.@kwdef struct LakeModelFluorescence{FT <: Real} <: AbstractFluorescence
     maximum_photochemical_yield::FT
     heat_to_fluorescence_ratio::FT
     yield_tolerance::FT
-    function LakeModelFluorescence{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function LakeModelFluorescence{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, LakeModelFluorescence{FT}, fields)...)
         is_open_fraction(p.maximum_photochemical_yield) &&
-            is_nonnegative(p.heat_to_fluorescence_ratio) &&
-            is_finite(one(FT) + p.heat_to_fluorescence_ratio) ||
+        is_nonnegative(p.heat_to_fluorescence_ratio) &&
+        is_finite(one(FT) + p.heat_to_fluorescence_ratio) ||
             throw(ArgumentError("Invalid or unrepresentable lake-model fluorescence parameters"))
         ytp = primal_scalar(p.yield_tolerance)
-        isfinite(ytp) && zero(ytp) <= ytp < one(ytp) - primal_scalar(p.maximum_photochemical_yield) ||
+        isfinite(ytp) &&
+        zero(ytp) <= ytp < one(ytp) - primal_scalar(p.maximum_photochemical_yield) ||
             throw(ArgumentError("Invalid fluorescence yield tolerance"))
         return p
     end
 end
-LakeModelFluorescence(fields::Vararg{Real,3}) =
+LakeModelFluorescence(fields::Vararg{Real, 3}) =
     LakeModelFluorescence{scalar_type(LakeModelFluorescence, fields...)}(fields...)
 
 @inline maximum_photochemical_yield(p::LakeModelFluorescence) = p.maximum_photochemical_yield
@@ -50,14 +51,14 @@ Store PSII-delivered photon flux `psii_excitation`, realized `linear_electron_fl
 [μmol m⁻² one-sided leaf s⁻¹] and the open PSII reaction-center fraction
 `psii_open_fraction` (``q_L ∈ [0, 1]``) for [`LakeModelFluorescence`](@ref).
 """
-Base.@kwdef struct PSIIOpenFractionInputs{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PSIIOpenFractionInputs{FT <: Real} <: AbstractLeafScalar
     psii_excitation::FT
     linear_electron_flow::FT
     psii_open_fraction::FT
-    PSIIOpenFractionInputs{FT}(fields::Vararg{Any,3}) where {FT<:Real} =
+    PSIIOpenFractionInputs{FT}(fields::Vararg{Any, 3}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, PSIIOpenFractionInputs{FT}, fields)...)
 end
-PSIIOpenFractionInputs(fields::Vararg{Real,3}) =
+PSIIOpenFractionInputs(fields::Vararg{Real, 3}) =
     PSIIOpenFractionInputs{scalar_type(PSIIOpenFractionInputs, fields...)}(fields...)
 PSIIOpenFractionInputs(x::PSIIFluxInputs, psii_open_fraction::Real) =
     PSIIOpenFractionInputs(x.psii_excitation, x.linear_electron_flow, psii_open_fraction)
@@ -74,7 +75,7 @@ prior to within-leaf optical escape. Check [`is_valid`](@ref) before consuming o
 `boundary_roundoff` flags tolerated roundoff above the largest photochemical yield of the
 open fraction, where `npq` is set to zero.
 """
-Base.@kwdef struct LakeModelResult{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct LakeModelResult{FT <: Real} <: AbstractLeafScalar
     status::FluorescenceStatus
     boundary_roundoff::Bool
     photon_flux::FT
@@ -84,10 +85,10 @@ Base.@kwdef struct LakeModelResult{FT<:Real} <: AbstractLeafScalar
     regulated_heat_yield::FT
     psii_open_fraction::FT
     npq::FT
-    LakeModelResult{FT}(fields::Vararg{Any,9}) where {FT<:Real} =
+    LakeModelResult{FT}(fields::Vararg{Any, 9}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, LakeModelResult{FT}, fields)...)
 end
-LakeModelResult(status::FluorescenceStatus, boundary_roundoff::Bool, scalars::Vararg{Real,7}) =
+LakeModelResult(status::FluorescenceStatus, boundary_roundoff::Bool, scalars::Vararg{Real, 7}) =
     LakeModelResult{scalar_type(LakeModelResult, scalars...)}(status, boundary_roundoff, scalars...)
 
 @inline is_valid(r::LakeModelResult) =
@@ -120,7 +121,7 @@ Multiplying `photochemical_yield` by the PSII excitation gives the linear electr
     p::LakeModelFluorescence{FTP},
     psii_open_fraction::FTQ,
     npq::FTN,
-) where {FTP<:Real,FTQ<:Real,FTN<:Real}
+) where {FTP <: Real, FTQ <: Real, FTN <: Real}
     _, q, n = promote_compatible(lake_model_yields, zero(FTP), psii_open_fraction, npq)
     S = typeof(q)
     phi_max = S(p.maximum_photochemical_yield)
@@ -136,25 +137,30 @@ Multiplying `photochemical_yield` by the PSII excitation gives the linear electr
     constitutive = unregulated * (k_df / (one(S) + k_df))
     regulated = n * unregulated
     valid = is_fraction(q) && is_nonnegative(n) && is_finite(total)
-    return checked_result(valid, (;
-        photochemical_yield = photochemical,
-        fluorescence_yield,
-        constitutive_heat_yield = constitutive,
-        regulated_heat_yield = regulated,
-    ))
+    return checked_result(
+        valid,
+        (;
+            photochemical_yield = photochemical,
+            fluorescence_yield,
+            constitutive_heat_yield = constitutive,
+            regulated_heat_yield = regulated,
+        ),
+    )
 end
 
 @inline function fluorescence(
     p::LakeModelFluorescence{FTP},
     x::PSIIOpenFractionInputs{FTX},
-) where {FTP<:Real,FTX<:Real}
+) where {FTP <: Real, FTX <: Real}
     require_compatible(fluorescence, p, x)
     S = promote_type(FTP, FTX)
     excitation, flow, q = S(x.psii_excitation), S(x.linear_electron_flow), S(x.psii_open_fraction)
     is_nonnegative(excitation) && is_nonnegative(flow) && is_fraction(q) ||
         return unavailable_lake_fluorescence(S, FluorescenceInvalidInput)
     is_zero(excitation) &&
-        return unavailable_lake_fluorescence(S, is_zero(flow) ? FluorescenceDark : FluorescenceInvalidInput)
+        return unavailable_lake_fluorescence(
+            S, is_zero(flow) ? FluorescenceDark : FluorescenceInvalidInput,
+        )
     # Photochemistry needs open centers; closed centers alone leave NPQ undetermined.
     phi = flow / excitation
     exceeds(q, zero(S)) && is_open_fraction(phi) ||
@@ -208,15 +214,15 @@ area basis of the electron flow (one-sided leaf area for a leaf). `escape_probab
 is reabsorbed far more than far-red, and PSI emits mostly in the far-red), so a narrow-band
 or directional radiance has to be converted by the optical model first.
 """
-Base.@kwdef struct ObservedFluorescenceInputs{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct ObservedFluorescenceInputs{FT <: Real} <: AbstractLeafScalar
     photon_flux::FT
     escape_probability::FT
     psii_fraction::FT
     psii_open_fraction::FT
-    ObservedFluorescenceInputs{FT}(fields::Vararg{Any,4}) where {FT<:Real} =
+    ObservedFluorescenceInputs{FT}(fields::Vararg{Any, 4}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, ObservedFluorescenceInputs{FT}, fields)...)
 end
-ObservedFluorescenceInputs(fields::Vararg{Real,4}) =
+ObservedFluorescenceInputs(fields::Vararg{Real, 4}) =
     ObservedFluorescenceInputs{scalar_type(ObservedFluorescenceInputs, fields...)}(fields...)
 
 """
@@ -236,15 +242,17 @@ closed centers (``q_L = 0``) the flow is zero whatever the flux.
 @inline function electron_flow_from_fluorescence(
     p::LakeModelFluorescence{FTP},
     x::ObservedFluorescenceInputs{FTX},
-) where {FTP<:Real,FTX<:Real}
+) where {FTP <: Real, FTX <: Real}
     require_compatible(electron_flow_from_fluorescence, p, x)
     S = promote_type(FTP, FTX)
     phi_max = S(p.maximum_photochemical_yield)
     emitted = S(x.psii_fraction) * S(x.photon_flux) / S(x.escape_probability)
     # Multiply by 1 + k_DF last: a zero flux or open fraction stays zero for any k_DF.
-    flow = ((S(x.psii_open_fraction) * emitted) * (phi_max / (one(S) - phi_max))) *
+    flow =
+        ((S(x.psii_open_fraction) * emitted) * (phi_max / (one(S) - phi_max))) *
         (one(S) + S(p.heat_to_fluorescence_ratio))
-    valid = is_nonnegative(x.photon_flux) && is_positive(x.escape_probability) &&
+    valid =
+        is_nonnegative(x.photon_flux) && is_positive(x.escape_probability) &&
         is_at_most(x.escape_probability, one(S)) && is_fraction(x.psii_fraction) &&
         is_fraction(x.psii_open_fraction) && is_finite(flow)
     return valid ? flow : S(NaN)
@@ -255,7 +263,7 @@ end
 function validate_fluorescence_coupling(
     p::LakeModelFluorescence{FTP},
     e::ElectronTransportParameters{FTE},
-) where {FTP<:Real,FTE<:Real}
+) where {FTP <: Real, FTE <: Real}
     require_compatible(validate_fluorescence_coupling, p, e)
     is_at_most(e.psii_yield - p.maximum_photochemical_yield, p.yield_tolerance) ||
         throw(ArgumentError("Photosynthesis low-light PSII yield exceeds the lake-model maximum yield"))

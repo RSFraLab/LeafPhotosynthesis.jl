@@ -34,14 +34,14 @@ function setup_fluorescence(::Type{FT}) where {FT}
             constitutive_heat_rate = rates["constitutive_heat"],
             maximum_photochemical_rate = rates["maximum_photochemistry"],
             quenching,
-            yield_tolerance = validation[key*"_yield_tolerance"],
+            yield_tolerance = validation[key * "_yield_tolerance"],
         )
         validate_fluorescence_coupling(model, transport)
         model
     end
     environments = [
         LeafEnvironment(x["temperature_K"], light, x["biochemical_co2_Pa"], x["oxygen_Pa"]) for
-        light = x["absorbed_par_start"]:x["absorbed_par_step"]:x["absorbed_par_stop"]
+        light in x["absorbed_par_start"]:x["absorbed_par_step"]:x["absorbed_par_stop"]
     ]
     return (; leaf, unquenched = models[1], regulated = models[2], environments, settings)
 end

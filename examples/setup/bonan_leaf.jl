@@ -38,11 +38,14 @@ function bonan_leaf(::Type{FT}, settings) where {FT}
     else
         error("unknown assimilation_sign treatment")
     end
-    return LeafModel(; photosynthesis = C3Photosynthesis(; temperature,
-        electron_transport = transport, stoichiometry, limitation, assimilation_sign))
+    return LeafModel(;
+        photosynthesis = C3Photosynthesis(; temperature,
+            electron_transport = transport, stoichiometry, limitation, assimilation_sign))
 end
 
-function bonan_environment(::Type{FT}, p; incident_par, internal_co2, temperature_celsius) where {FT}
+function bonan_environment(
+    ::Type{FT}, p; incident_par, internal_co2, temperature_celsius,
+) where {FT}
     c, e = p["constants"], p["experiment"]
     absorptance = one(FT) - e["reflectance"] - e["transmittance"]
     return LeafEnvironment{FT}(;

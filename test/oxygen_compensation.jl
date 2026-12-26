@@ -19,7 +19,7 @@ end
         case = setup_oxygen_response(FT)
         x, v = case.settings["experiment"], case.settings["validation"]
         key = FT === Float32 ? "float32" : "float64"
-        rtol, atol = FT(v[key*"_relative_tolerance"]), FT(v[key*"_flux_absolute_tolerance"])
+        rtol, atol = FT(v[key * "_relative_tolerance"]), FT(v[key * "_flux_absolute_tolerance"])
         reference = case.legacy.photosynthesis.temperature.gamma_star
         @test isbitstype(typeof(case.scaled))
         for Oref in (zero(FT), -one(FT), FT(Inf), FT(NaN))
@@ -178,7 +178,7 @@ end
                 @test abs(solution.exchange.diffusion_residual) <=
                       case.solver.flux_atol +
                       case.solver.flux_rtol * abs(solution.exchange.net_assimilation)
-                step = FT(v[key*"_derivative_step"])
+                step = FT(v[key * "_derivative_step"])
                 analytical = assimilation_sensitivity(p, env, state, case.diffusion)
                 plus = gas_exchange(
                     p,
@@ -196,7 +196,7 @@ end
                 @test isapprox(
                     analytical.dnet_assimilation_dgs,
                     numerical;
-                    rtol = FT(v[key*"_derivative_relative_tolerance"]),
+                    rtol = FT(v[key * "_derivative_relative_tolerance"]),
                     atol,
                 )
                 # The legacy/prescribed wrappers preserve the entire old result at Oref.

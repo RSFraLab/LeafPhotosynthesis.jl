@@ -37,12 +37,12 @@ compatibility; [`valid_excitation`](@ref) rejects non-finite or negative values 
 `photons > absorbed_par`. A binary precision other than that of the model and
 environment is a `MethodError` of the entry point.
 """
-Base.@kwdef struct PrescribedPSIIExcitation{FT<:Real} <: AbstractExcitation
+Base.@kwdef struct PrescribedPSIIExcitation{FT <: Real} <: AbstractExcitation
     photons::FT
-    PrescribedPSIIExcitation{FT}(fields::Vararg{Any,1}) where {FT<:Real} =
+    PrescribedPSIIExcitation{FT}(fields::Vararg{Any, 1}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, PrescribedPSIIExcitation{FT}, fields)...)
 end
-PrescribedPSIIExcitation(fields::Vararg{Real,1}) =
+PrescribedPSIIExcitation(fields::Vararg{Real, 1}) =
     PrescribedPSIIExcitation{scalar_type(PrescribedPSIIExcitation, fields...)}(fields...)
 
 """
@@ -58,13 +58,13 @@ PAR spectral interval as `LeafEnvironment.absorbed_par`.
 (permitting non-photosynthetic pigment absorption when strict inequality holds).
 A binary precision other than that of the model and environment is a `MethodError`.
 """
-Base.@kwdef struct PrescribedDualExcitation{FT<:Real} <: AbstractExcitation
+Base.@kwdef struct PrescribedDualExcitation{FT <: Real} <: AbstractExcitation
     psii_photons::FT
     psi_photons::FT
-    PrescribedDualExcitation{FT}(fields::Vararg{Any,2}) where {FT<:Real} =
+    PrescribedDualExcitation{FT}(fields::Vararg{Any, 2}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, PrescribedDualExcitation{FT}, fields)...)
 end
-PrescribedDualExcitation(fields::Vararg{Real,2}) =
+PrescribedDualExcitation(fields::Vararg{Real, 2}) =
     PrescribedDualExcitation{scalar_type(PrescribedDualExcitation, fields...)}(fields...)
 
 """
@@ -81,12 +81,12 @@ than `total_absorbed_par`. Different binary precisions are a `MethodError`.
 @inline function valid_excitation(input::PrescribedPSIIExcitation, absorbed_par::Real)
     require_compatible(valid_excitation, input, absorbed_par)
     return is_nonnegative(absorbed_par) && is_nonnegative(input.photons) &&
-        is_at_most(input.photons, absorbed_par)
+           is_at_most(input.photons, absorbed_par)
 end
 
 @inline function valid_excitation(input::PrescribedDualExcitation, absorbed_par::Real)
     require_compatible(valid_excitation, input, absorbed_par)
     return is_nonnegative(absorbed_par) && is_nonnegative(input.psii_photons) &&
-        is_nonnegative(input.psi_photons) &&
-        is_at_most(input.psii_photons + input.psi_photons, absorbed_par)
+           is_nonnegative(input.psi_photons) &&
+           is_at_most(input.psii_photons + input.psi_photons, absorbed_par)
 end

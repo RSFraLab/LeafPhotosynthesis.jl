@@ -13,13 +13,13 @@ sharing a common normalization (conventionally ns⁻¹, Johnson & Berry 2021, Ta
   `> 0` selects connected-units exciton sharing).
 - `sustained_quenching_rate` (`K_N,sus ≥ 0`; dark-sustained thermal dissipation).
 """
-Base.@kwdef struct PSIIRateParameters{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PSIIRateParameters{FT <: Real} <: AbstractLeafScalar
     fluorescence_rate::FT
     constitutive_heat_rate::FT
     maximum_photochemical_rate::FT
     exciton_transfer_rate::FT
     sustained_quenching_rate::FT
-    function PSIIRateParameters{FT}(fields::Vararg{Any,5}) where {FT<:Real}
+    function PSIIRateParameters{FT}(fields::Vararg{Any, 5}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, PSIIRateParameters{FT}, fields)...)
         kf, kd, kp, ku, kns = map(
             primal_scalar,
@@ -40,14 +40,15 @@ Base.@kwdef struct PSIIRateParameters{FT<:Real} <: AbstractLeafScalar
         kp_hat = kp / s_base
         phi_conn = kp_hat / (d0_hat + kp_hat * (d0_hat + ku_hat))
         all(isfinite, (kf, kd, kp, ku, kns, d0, s_base, total_open, s_base + kp, phi_conn)) &&
-            kf > zero(kf) && kd >= zero(kd) && kp > zero(kp) &&
-            ku >= zero(ku) && kns >= zero(kns) &&
-            zero(phi_open) < phi_open < one(phi_open) && zero(phi_conn) < phi_conn < one(phi_conn) ||
+        kf > zero(kf) && kd >= zero(kd) && kp > zero(kp) &&
+        ku >= zero(ku) && kns >= zero(kns) &&
+        zero(phi_open) < phi_open < one(phi_open) &&
+        zero(phi_conn) < phi_conn < one(phi_conn) ||
             throw(ArgumentError("Invalid or unrepresentable PSII rate parameters"))
         return p
     end
 end
-PSIIRateParameters(fields::Vararg{Real,5}) =
+PSIIRateParameters(fields::Vararg{Real, 5}) =
     PSIIRateParameters{scalar_type(PSIIRateParameters, fields...)}(fields...)
 
 """
@@ -63,12 +64,12 @@ Specify first-order PSI excitation decay rate constants sharing one normalizatio
 - `maximum_photochemical_rate` (`K_P1 > 0` in open P700 centers).
 - `closed_quenching_rate` (`K_X1 > 0` radiationless decay in oxidized P700⁺ centers).
 """
-Base.@kwdef struct PSIRateParameters{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct PSIRateParameters{FT <: Real} <: AbstractLeafScalar
     fluorescence_rate::FT
     constitutive_heat_rate::FT
     maximum_photochemical_rate::FT
     closed_quenching_rate::FT
-    function PSIRateParameters{FT}(fields::Vararg{Any,4}) where {FT<:Real}
+    function PSIRateParameters{FT}(fields::Vararg{Any, 4}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, PSIRateParameters{FT}, fields)...)
         kf, kd, kp, kx = map(
             primal_scalar,
@@ -84,13 +85,14 @@ Base.@kwdef struct PSIRateParameters{FT<:Real} <: AbstractLeafScalar
         phi_open = kp / s_open
         phi_closed = kx / s_closed
         all(isfinite, (kf, kd, kp, kx, s_open, s_closed)) &&
-            kf > zero(kf) && kd >= zero(kd) && kp > zero(kp) && kx > zero(kx) &&
-            zero(phi_open) < phi_open < one(phi_open) && zero(phi_closed) < phi_closed < one(phi_closed) ||
+        kf > zero(kf) && kd >= zero(kd) && kp > zero(kp) && kx > zero(kx) &&
+        zero(phi_open) < phi_open < one(phi_open) &&
+        zero(phi_closed) < phi_closed < one(phi_closed) ||
             throw(ArgumentError("Invalid or unrepresentable PSI rate parameters"))
         return p
     end
 end
-PSIRateParameters(fields::Vararg{Real,4}) =
+PSIRateParameters(fields::Vararg{Real, 4}) =
     PSIRateParameters{scalar_type(PSIRateParameters, fields...)}(fields...)
 
 """
@@ -101,11 +103,11 @@ Parameterize the mechanistic steady-state PSII + PSI fluorescence model coupled
 through Cytochrome b₆f redox poise and energy-dependent feedback quenching `K_N`
 (Johnson & Berry 2021, Eqs. 7–30).
 """
-Base.@kwdef struct CytochromeFluorescence{FT<:Real} <: AbstractFluorescence
+Base.@kwdef struct CytochromeFluorescence{FT <: Real} <: AbstractFluorescence
     psii::PSIIRateParameters{FT}
     psi::PSIRateParameters{FT}
     yield_tolerance::FT
-    function CytochromeFluorescence{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function CytochromeFluorescence{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         m = new{FT}(continuous_fields(FT, CytochromeFluorescence{FT}, fields)...)
         phi2_max = psii_maximum_photochemical_yield(m.psii, one(FT))
         phi1_max = psi_maximum_photochemical_yield(m.psi)
@@ -120,9 +122,11 @@ function CytochromeFluorescence(
     psii::PSIIRateParameters{FT2},
     psi::PSIRateParameters{FT1},
     yield_tolerance::Real,
-) where {FT2<:Real,FT1<:Real}
+) where {FT2 <: Real, FT1 <: Real}
     FT = scalar_type(CytochromeFluorescence, zero(FT2), zero(FT1), yield_tolerance)
-    return CytochromeFluorescence{FT}(with_precision(FT, psii), with_precision(FT, psi), yield_tolerance)
+    return CytochromeFluorescence{FT}(
+        with_precision(FT, psii), with_precision(FT, psi), yield_tolerance,
+    )
 end
 
 """
@@ -147,7 +151,7 @@ accounting for connected-units exciton sharing (`K_U2`) and sustained quenching 
 @inline function psii_maximum_photochemical_yield(
     p::PSIIRateParameters{FT},
     psii_open_fraction::FTQ = one(FT),
-) where {FT<:Real,FTQ<:Real}
+) where {FT <: Real, FTQ <: Real}
     require_compatible(psii_maximum_photochemical_yield, p, psii_open_fraction)
     S = promote_type(FT, FTQ)
     d0 = p.fluorescence_rate + p.constitutive_heat_rate + p.sustained_quenching_rate
@@ -161,7 +165,7 @@ end
 @inline psii_maximum_photochemical_yield(
     m::CytochromeFluorescence{FT},
     psii_open_fraction::Real = one(FT),
-) where {FT<:Real} = psii_maximum_photochemical_yield(m.psii, psii_open_fraction)
+) where {FT <: Real} = psii_maximum_photochemical_yield(m.psii, psii_open_fraction)
 
 """
     CoupledPhotosystemInputs{FT}(psii_excitation, psi_excitation,
@@ -178,16 +182,16 @@ Bundle scalar inputs for [`CytochromeFluorescence`](@ref):
 - `psi_electron_flow`: realized PSI electron flux `J_P700 = J_P680 + J_CEF` [μmol e⁻ m⁻² leaf s⁻¹].
 - `psii_open_fraction`: open PSII reaction-center fraction `q₂ ∈ [0, 1]`.
 """
-Base.@kwdef struct CoupledPhotosystemInputs{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct CoupledPhotosystemInputs{FT <: Real} <: AbstractLeafScalar
     psii_excitation::FT
     psi_excitation::FT
     linear_electron_flow::FT
     psi_electron_flow::FT
     psii_open_fraction::FT
-    CoupledPhotosystemInputs{FT}(fields::Vararg{Any,5}) where {FT<:Real} =
+    CoupledPhotosystemInputs{FT}(fields::Vararg{Any, 5}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, CoupledPhotosystemInputs{FT}, fields)...)
 end
-CoupledPhotosystemInputs(fields::Vararg{Real,5}) =
+CoupledPhotosystemInputs(fields::Vararg{Real, 5}) =
     CoupledPhotosystemInputs{scalar_type(CoupledPhotosystemInputs, fields...)}(fields...)
 
 """
@@ -209,7 +213,7 @@ internal leaf emission rates [μmol photons m⁻² one-sided leaf s⁻¹] prior 
 within-leaf optical escape and reabsorption. Check [`is_valid`](@ref) before consuming
 fluxes or yields.
 """
-Base.@kwdef struct CytochromeFluorescenceResult{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct CytochromeFluorescenceResult{FT <: Real} <: AbstractLeafScalar
     status::FluorescenceStatus
     boundary_roundoff::Bool
     psii_photon_flux::FT
@@ -229,13 +233,13 @@ Base.@kwdef struct CytochromeFluorescenceResult{FT<:Real} <: AbstractLeafScalar
     psii_quenching_rate::FT
     npq::FT
     total_quenching_ratio::FT
-    CytochromeFluorescenceResult{FT}(fields::Vararg{Any,19}) where {FT<:Real} =
+    CytochromeFluorescenceResult{FT}(fields::Vararg{Any, 19}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, CytochromeFluorescenceResult{FT}, fields)...)
 end
 CytochromeFluorescenceResult(
     status::FluorescenceStatus,
     boundary_roundoff::Bool,
-    scalars::Vararg{Real,17},
+    scalars::Vararg{Real, 17},
 ) = CytochromeFluorescenceResult{scalar_type(CytochromeFluorescenceResult, scalars...)}(
     status, boundary_roundoff, scalars...,
 )
@@ -258,7 +262,7 @@ end
 @inline function fluorescence(
     model::CytochromeFluorescence{FTM},
     x::CoupledPhotosystemInputs{FTX},
-) where {FTM<:Real,FTX<:Real}
+) where {FTM <: Real, FTX <: Real}
     require_compatible(fluorescence, model, x)
     S = promote_type(FTM, FTX)
     q2_exc, q1_exc = S(x.psii_excitation), S(x.psi_excitation)
@@ -286,7 +290,8 @@ end
     # 1. PSI excitation partitioning (oxidized P700⁺ quenches closed traps at K_X1).
     phi_p1 = j1 / q1_exc
     phi_p1_max = S(psi_maximum_photochemical_yield(model.psi))
-    isfinite(phi_p1) && exceeds(one(S), phi_p1) && is_at_most(phi_p1 - phi_p1_max, model.yield_tolerance) ||
+    isfinite(phi_p1) && exceeds(one(S), phi_p1) &&
+    is_at_most(phi_p1 - phi_p1_max, model.yield_tolerance) ||
         return unavailable_cytochrome_fluorescence(S, FluorescenceIncompatibleRates)
     boundary1 = exceeds(phi_p1, phi_p1_max)
     kf1 = S(model.psi.fluorescence_rate)
@@ -348,7 +353,7 @@ end
             disc = b_hat * b_hat + 4 * (phi_p2 * p0_hat)
             radical = exceeds(disc, zero(disc)) ? sqrt(disc) : zero(S)
             is_at_most(zero(S), b_hat) ? (2 * p0_hat) / (b_hat + radical) :
-                               (radical - b_hat) / (2 * phi_p2)
+            (radical - b_hat) / (2 * phi_p2)
         end
         s_base * kn_hat
     end
@@ -397,10 +402,10 @@ end
 end
 
 @inline function fluorescence_inputs(
-    p::CytochromePhotosynthesis{T,E,S,L,SignedAssimilation},
+    p::CytochromePhotosynthesis{T, E, S, L, SignedAssimilation},
     site::LeafEnvironment{FT},
     excitation::AbstractExcitation = BroadbandExcitation(),
-) where {T,E,S,L,FT<:Real}
+) where {T, E, S, L, FT <: Real}
     require_compatible(fluorescence_inputs, p, site, excitation)
     turnover = biochemical_turnover(p, site, excitation)
     q2 = psii_excitation(p.electron_transport, site.absorbed_par, excitation)
@@ -420,7 +425,9 @@ end
 
 # Smallest PSI/PSII electron ratio η over all CO₂: η_min = 1 + min(cef₁/e_c, cef₂/e_o).
 @inline minimum_psi_to_psii_ratio(::Type{FT}, cef_c1, cef_c2, s) where {FT} =
-    one(FT) + min(cef_c1 / s.electrons_per_carboxylation, cef_c2 / s.electrons_per_photorespiratory_co2)
+    one(FT) + min(
+        cef_c1 / s.electrons_per_carboxylation, cef_c2 / s.electrons_per_photorespiratory_co2,
+    )
 
 """
     minimum_psii_partition(fluorescence_model::CytochromeFluorescence,
@@ -437,9 +444,10 @@ function minimum_psii_partition(
     s::CytochromeStoichiometry{FTS};
     linear_atp_per_electron::Real,
     cyclic_atp_per_electron::Real,
-) where {FTF<:Real,FTS<:Real}
+) where {FTF <: Real, FTS <: Real}
     _, _, nl, nc = promote_compatible(
-        minimum_psii_partition, zero(FTF), zero(FTS), linear_atp_per_electron, cyclic_atp_per_electron,
+        minimum_psii_partition, zero(FTF), zero(FTS), linear_atp_per_electron,
+        cyclic_atp_per_electron,
     )
     FT = typeof(nl)
     is_nonnegative(nl) && is_positive(nc) ||
@@ -463,7 +471,7 @@ function validate_fluorescence_coupling(
     s::CytochromeStoichiometry{FTS};
     linear_atp_per_electron::Real,
     cyclic_atp_per_electron::Real,
-) where {FTF<:Real,FTE<:Real,FTS<:Real}
+) where {FTF <: Real, FTE <: Real, FTS <: Real}
     _, _, _, nl, nc = promote_compatible(
         validate_fluorescence_coupling,
         zero(FTF), zero(FTE), zero(FTS), linear_atp_per_electron, cyclic_atp_per_electron,
@@ -479,8 +487,9 @@ function validate_fluorescence_coupling(
     phi2_max = FT(psii_maximum_photochemical_yield(fl, one(FTF)))
     primal_scalar(et.psii_fraction) > zero(primal_scalar(et.psii_fraction)) ||
         throw(ArgumentError("Broadband PSII fraction must exceed β_min = $(beta_min)"))
-    low_light_phi2 = ((one(FT) - et.psii_fraction) * et.psi_maximum_yield) /
-                     (et.psii_fraction * eta_min)
+    low_light_phi2 =
+        ((one(FT) - et.psii_fraction) * et.psi_maximum_yield) /
+        (et.psii_fraction * eta_min)
     primal_scalar(low_light_phi2 - phi2_max) <= primal_scalar(fl.yield_tolerance) ||
         throw(ArgumentError("Broadband PSII fraction $(et.psii_fraction) < β_min ($(beta_min)) implies super-maximal PSII yield"))
     return nothing
@@ -491,7 +500,7 @@ function validate_fluorescence_coupling(
     photo::CytochromePhotosynthesis,
     temperature::Real,
     oxygen::Real,
-) where {FTF<:Real}
+) where {FTF <: Real}
     _, t_s, o_s = promote_compatible(validate_fluorescence_coupling, zero(FTF), temperature, oxygen)
     r = biochemical_rates(photo.temperature, t_s, o_s)
     return validate_fluorescence_coupling(

@@ -2,9 +2,12 @@ using LeafPhotosynthesis: psi_maximum_photochemical_yield, dark_balanced_psii_pa
     state_transition_partition, dark_pam_levels, detector_level
 isdefined(@__MODULE__, :read_bonan_parameters) || include(joinpath(@__DIR__, "read_parameters.jl"))
 isdefined(@__MODULE__, :write_tables) || include(joinpath(@__DIR__, "write_tables.jl"))
-isdefined(@__MODULE__, :exact_dual_excitation) || include(joinpath(@__DIR__, "johnson_berry_2021.jl"))
+isdefined(@__MODULE__, :exact_dual_excitation) ||
+    include(joinpath(@__DIR__, "johnson_berry_2021.jl"))
 
-function nonstomatal_drought_factors(::Type{FT}, ns_cfg, g_sw_mmol::FT; enable::Bool = true) where {FT<:AbstractFloat}
+function nonstomatal_drought_factors(
+    ::Type{FT}, ns_cfg, g_sw_mmol::FT; enable::Bool = true,
+) where {FT <: AbstractFloat}
     enable || return (one(FT), one(FT))
     g_half = ns_cfg["half_conductance_mmol"]
     n = ns_cfg["hill_exponent"]
@@ -17,7 +20,9 @@ function nonstomatal_drought_factors(::Type{FT}, ns_cfg, g_sw_mmol::FT; enable::
     return (FT(f_vc), FT(f_vq))
 end
 
-function setup_flexas_2002(::Type{FT}; g_sw_mmol::Union{Nothing,FT} = nothing, enable_nonstomatal::Bool = true) where {FT<:AbstractFloat}
+function setup_flexas_2002(
+    ::Type{FT}; g_sw_mmol::Union{Nothing, FT} = nothing, enable_nonstomatal::Bool = true,
+) where {FT <: AbstractFloat}
     settings = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "parameters", "flexas_2002.toml"))
     bio = settings["grapevine_biochemistry"]
     stoich_cfg = settings["stoichiometry"]
@@ -142,11 +147,12 @@ function setup_flexas_2002(::Type{FT}; g_sw_mmol::Union{Nothing,FT} = nothing, e
     end
     validate_fluorescence_coupling(unquenched_fl, fvcb_et)
 
-    empirical_fo_yield = emp_rates["fluorescence_rate"] / (
-        emp_rates["fluorescence_rate"] +
-        emp_rates["constitutive_heat_rate"] +
-        emp_rates["maximum_photochemical_rate"]
-    )
+    empirical_fo_yield =
+        emp_rates["fluorescence_rate"] / (
+            emp_rates["fluorescence_rate"] +
+            emp_rates["constitutive_heat_rate"] +
+            emp_rates["maximum_photochemical_rate"]
+        )
 
     diffusion = SeriesDiffusion{FT}(;
         boundary_co2 = diff_cfg["boundary_co2"],
@@ -213,7 +219,7 @@ function evaluate_flexas_point(
     incident_par::FT;
     co2_Pa::FT = case.settings["experiment"]["ambient_co2_Pa"],
     oxygen_Pa::FT = case.settings["experiment"]["ambient_oxygen_Pa"],
-) where {FT<:AbstractFloat}
+) where {FT <: AbstractFloat}
     x = case.settings["experiment"]
     T = x["temperature_K"]
     absorptance = x["leaf_absorptance"]
@@ -229,7 +235,8 @@ function evaluate_flexas_point(
             case.diffusion,
             exact_dual_excitation(case.beta_dark, zero(FT)),
         )
-        isfinite(ge_dark.biochemical_co2) || error("Nonfinite dark Cytochrome Cc at PPFD = $incident_par")
+        isfinite(ge_dark.biochemical_co2) ||
+            error("Nonfinite dark Cytochrome Cc at PPFD = $incident_par")
         return (;
             incident_par,
             absorbed_par = q_abs,
@@ -258,8 +265,12 @@ function evaluate_flexas_point(
     static_exc, ge_cyto = state.excitation, state.exchange
     r_cyto = fluorescence(case.fl_cyto, state.inputs)
     is_valid(r_cyto) || error("Invalid Cytochrome fluorescence at PPFD = $incident_par")
-    p_pam = pam_fluorescence(case.pam_pam2000, case.fl_cyto, r_cyto, case.alpha2_dark, case.alpha1_dark)
-    p_psii = pam_fluorescence(case.pam_ideal, case.fl_cyto, r_cyto, case.alpha2_dark, case.alpha1_dark)
+    p_pam = pam_fluorescence(
+        case.pam_pam2000, case.fl_cyto, r_cyto, case.alpha2_dark, case.alpha1_dark,
+    )
+    p_psii = pam_fluorescence(
+        case.pam_ideal, case.fl_cyto, r_cyto, case.alpha2_dark, case.alpha1_dark,
+    )
     (is_valid(p_pam) && is_valid(p_psii)) ||
         error("Invalid PAM observation at PPFD = $incident_par")
 
@@ -311,9 +322,11 @@ function evaluate_flexas_point(
         # The PSII-only empirical yields as the PAM-2000 observer would see them, with the
         # PSI emission of the Cytochrome leaf at the same light.
         cotton_detector_fs_over_fo = FT(detector_fs_over_fo(
-            case, r_cot.fluorescence_yield, case.empirical_fo_yield, r_cyto.psi_fluorescence_yield)),
+            case, r_cot.fluorescence_yield, case.empirical_fo_yield, r_cyto.psi_fluorescence_yield,
+        )),
         drought_detector_fs_over_fo = FT(detector_fs_over_fo(
-            case, r_drt.fluorescence_yield, case.empirical_fo_yield, r_cyto.psi_fluorescence_yield)),
+            case, r_drt.fluorescence_yield, case.empirical_fo_yield, r_cyto.psi_fluorescence_yield,
+        )),
         # Share of PSI in the detector levels Fs and Fm' (the ideal observer sees PSII only).
         psi_share_of_fs = FT(one(FT) - p_psii.fs / p_pam.fs),
         psi_share_of_fm_prime = FT(one(FT) - p_psii.fm_prime / p_pam.fm_prime),
@@ -337,7 +350,7 @@ function flexas_cytochrome_state(
     incident_par::FT;
     co2_Pa::FT = case.settings["experiment"]["ambient_co2_Pa"],
     oxygen_Pa::FT = case.settings["experiment"]["ambient_oxygen_Pa"],
-) where {FT<:AbstractFloat}
+) where {FT <: AbstractFloat}
     x = case.settings["experiment"]
     T = x["temperature_K"]
     q_abs = x["leaf_absorptance"] * incident_par
@@ -348,12 +361,14 @@ function flexas_cytochrome_state(
     exchange = gas_exchange(case.cyto_photo, genv, case.stomatal_state, case.diffusion, excitation)
     isfinite(exchange.biochemical_co2) || error("Nonfinite Cytochrome Cc at PPFD = $incident_par")
     site = LeafEnvironment(T, q_abs, exchange.biochemical_co2, oxygen_Pa)
-    return (; excitation, exchange, site, inputs = fluorescence_inputs(case.cyto_photo, site, excitation))
+    return (;
+        excitation, exchange, site, inputs = fluorescence_inputs(case.cyto_photo, site, excitation),
+    )
 end
 flexas_photosystem_inputs(case, incident_par) = flexas_cytochrome_state(case, incident_par).inputs
 
 # The Cytochrome fluorescence model of `case` with another exciton transfer rate KU2 [ns^-1].
-function with_transfer_rate(case, transfer_rate::FT) where {FT<:AbstractFloat}
+function with_transfer_rate(case, transfer_rate::FT) where {FT <: AbstractFloat}
     psii = case.fl_cyto.psii
     return CytochromeFluorescence(;
         psii = PSIIRateParameters(;
@@ -371,7 +386,8 @@ end
 # Fs / Fo seen by `observer` for the photosystem `inputs` and fluorescence model `fl`.
 function flexas_fs_over_fo(case, fl, observer, inputs)
     result = fluorescence(fl, inputs)
-    is_valid(result) || error("Electron flow outside the fluorescence domain at KU2 = $(fl.psii.exciton_transfer_rate)")
+    is_valid(result) ||
+        error("Electron flow outside the fluorescence domain at KU2 = $(fl.psii.exciton_transfer_rate)")
     pam = pam_fluorescence(observer, fl, result, case.alpha2_dark, case.alpha1_dark)
     is_valid(pam) || error("Invalid PAM observation at KU2 = $(fl.psii.exciton_transfer_rate)")
     return pam.fs / pam.fo_dark
@@ -384,7 +400,10 @@ end
 function detector_fs_over_fo(case, psii_yield, psii_dark_yield, psi_yield)
     observer = case.pam_pam2000
     lit = detector_level(observer, case.alpha2_dark, psii_yield, case.alpha1_dark, psi_yield)
-    dark = detector_level(observer, case.alpha2_dark, psii_dark_yield, zero(psi_yield), zero(psi_yield)) +
+    dark =
+        detector_level(
+            observer, case.alpha2_dark, psii_dark_yield, zero(psi_yield), zero(psi_yield),
+        ) +
         case.psi_dark_level
     return lit / dark
 end
@@ -394,13 +413,13 @@ end
 transfer_rate_label(rate) =
     isinteger(rate) ? string(Int(rate)) : replace(string(rate), "." => "p")
 
-function flexas_rmse(::Type{FT}, predicted, observed) where {FT<:AbstractFloat}
+function flexas_rmse(::Type{FT}, predicted, observed) where {FT <: AbstractFloat}
     n = length(observed)
     sq_sum = sum((FT(p) - FT(o))^2 for (p, o) in zip(predicted, observed))
     return FT(sqrt(sq_sum / FT(n)))
 end
 
-function flexas_lit_peak(::Type{FT}, rows, field::Symbol) where {FT<:AbstractFloat}
+function flexas_lit_peak(::Type{FT}, rows, field::Symbol) where {FT <: AbstractFloat}
     lit_rows = [r for r in rows if !r.dark]
     vals = [FT(getproperty(r, field)) for r in lit_rows]
     peak_val, idx = findmax(vals)

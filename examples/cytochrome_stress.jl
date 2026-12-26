@@ -10,14 +10,21 @@ function cytochrome_stress_curves(::Type{FT}) where {FT}
 
     # 1. Light response at fixed biochemical-site CO2: biphasic peak & PSI baseline.
     light_rows = [
-        evaluate_fluorescence_comparison(base, LeafEnvironment(T, par, x["light_sweep_co2_Pa"], O2))
+        evaluate_fluorescence_comparison(
+            base,
+            LeafEnvironment(T, par, x["light_sweep_co2_Pa"], O2),
+        )
         for par in x["par_start"]:x["par_step"]:x["par_stop"]
     ]
 
     # 2. Stomatal / drought CO2 drawdown at high (PAR = 1200) and moderate (PAR = 250) light.
     drought_rows = map(x["co2_drawdown_start"]:x["co2_drawdown_step"]:x["co2_drawdown_stop"]) do co2
-        hi = evaluate_fluorescence_comparison(base, LeafEnvironment(T, x["high_light_par"], co2, O2))
-        mod = evaluate_fluorescence_comparison(base, LeafEnvironment(T, x["moderate_light_par"], co2, O2))
+        hi = evaluate_fluorescence_comparison(
+            base, LeafEnvironment(T, x["high_light_par"], co2, O2),
+        )
+        mod = evaluate_fluorescence_comparison(
+            base, LeafEnvironment(T, x["moderate_light_par"], co2, O2),
+        )
         (;
             biochemical_co2 = co2,
             high_jb_psii_yield = hi.jb_psii_yield,
@@ -43,46 +50,83 @@ function cytochrome_stress_curves(::Type{FT}) where {FT}
         x["relative_humidity"],
         x["vpd_Pa"],
     )
-    capacity_rows = map(x["capacity_fraction_start"]:x["capacity_fraction_step"]:x["capacity_fraction_stop"]) do factor
-        rubisco_case = setup_cytochrome_stress(FT; vcmax_factor = factor)
-        thylakoid_case = setup_cytochrome_stress(FT; transport_factor = factor)
+    capacity_rows =
+        map(x["capacity_fraction_start"]:x["capacity_fraction_step"]:x["capacity_fraction_stop"]) do factor
+            rubisco_case = setup_cytochrome_stress(FT; vcmax_factor = factor)
+            thylakoid_case = setup_cytochrome_stress(FT; transport_factor = factor)
 
-        sol_jb_vc = equilibrium_gas_exchange(rubisco_case.cyto_leaf, gas_env, rubisco_case.diffusion, PrescribedLeafHumidity(), rubisco_case.solver)
-        sol_jb_vq = equilibrium_gas_exchange(thylakoid_case.cyto_leaf, gas_env, thylakoid_case.diffusion, PrescribedLeafHumidity(), thylakoid_case.solver)
-        sol_vdt_vc = equilibrium_gas_exchange(rubisco_case.fvcb_leaf, gas_env, rubisco_case.diffusion, PrescribedLeafHumidity(), rubisco_case.solver)
-        sol_vdt_jm = equilibrium_gas_exchange(thylakoid_case.fvcb_leaf, gas_env, thylakoid_case.diffusion, PrescribedLeafHumidity(), thylakoid_case.solver)
-        all(is_valid, (sol_jb_vc, sol_jb_vq, sol_vdt_vc, sol_vdt_jm)) ||
-            error("Equilibrium stress solve failed at capacity_fraction = $factor")
+            sol_jb_vc = equilibrium_gas_exchange(
+                rubisco_case.cyto_leaf, gas_env, rubisco_case.diffusion,
+                PrescribedLeafHumidity(),
+                rubisco_case.solver,
+            )
+            sol_jb_vq = equilibrium_gas_exchange(
+                thylakoid_case.cyto_leaf, gas_env, thylakoid_case.diffusion,
+                PrescribedLeafHumidity(),
+                thylakoid_case.solver,
+            )
+            sol_vdt_vc = equilibrium_gas_exchange(
+                rubisco_case.fvcb_leaf, gas_env, rubisco_case.diffusion,
+                PrescribedLeafHumidity(),
+                rubisco_case.solver,
+            )
+            sol_vdt_jm = equilibrium_gas_exchange(
+                thylakoid_case.fvcb_leaf, gas_env, thylakoid_case.diffusion,
+                PrescribedLeafHumidity(),
+                thylakoid_case.solver,
+            )
+            all(is_valid, (sol_jb_vc, sol_jb_vq, sol_vdt_vc, sol_vdt_jm)) ||
+                error("Equilibrium stress solve failed at capacity_fraction = $factor")
 
-        fl_jb_vc = fluorescence(rubisco_case.jb_connected,
-            fluorescence_inputs(rubisco_case.cyto_leaf.photosynthesis,
-                LeafEnvironment(T, gas_env.absorbed_par, sol_jb_vc.exchange.biochemical_co2, O2)))
-        fl_jb_vq = fluorescence(thylakoid_case.jb_connected,
-            fluorescence_inputs(thylakoid_case.cyto_leaf.photosynthesis,
-                LeafEnvironment(T, gas_env.absorbed_par, sol_jb_vq.exchange.biochemical_co2, O2)))
-        fl_vdt_vc = fluorescence(rubisco_case.cotton_fl,
-            fluorescence_inputs(rubisco_case.fvcb_leaf.photosynthesis,
-                LeafEnvironment(T, gas_env.absorbed_par, sol_vdt_vc.exchange.biochemical_co2, O2)))
-        fl_vdt_jm = fluorescence(thylakoid_case.cotton_fl,
-            fluorescence_inputs(thylakoid_case.fvcb_leaf.photosynthesis,
-                LeafEnvironment(T, gas_env.absorbed_par, sol_vdt_jm.exchange.biochemical_co2, O2)))
-        all(is_valid, (fl_jb_vc, fl_jb_vq, fl_vdt_vc, fl_vdt_jm)) ||
-            error("Fluorescence invalid at capacity_fraction = $factor")
+            fl_jb_vc = fluorescence(rubisco_case.jb_connected,
+                fluorescence_inputs(rubisco_case.cyto_leaf.photosynthesis,
+                    LeafEnvironment(
+                        T,
+                        gas_env.absorbed_par,
+                        sol_jb_vc.exchange.biochemical_co2,
+                        O2,
+                    )))
+            fl_jb_vq = fluorescence(thylakoid_case.jb_connected,
+                fluorescence_inputs(thylakoid_case.cyto_leaf.photosynthesis,
+                    LeafEnvironment(
+                        T,
+                        gas_env.absorbed_par,
+                        sol_jb_vq.exchange.biochemical_co2,
+                        O2,
+                    )))
+            fl_vdt_vc = fluorescence(rubisco_case.cotton_fl,
+                fluorescence_inputs(rubisco_case.fvcb_leaf.photosynthesis,
+                    LeafEnvironment(
+                        T,
+                        gas_env.absorbed_par,
+                        sol_vdt_vc.exchange.biochemical_co2,
+                        O2,
+                    )))
+            fl_vdt_jm = fluorescence(thylakoid_case.cotton_fl,
+                fluorescence_inputs(thylakoid_case.fvcb_leaf.photosynthesis,
+                    LeafEnvironment(
+                        T,
+                        gas_env.absorbed_par,
+                        sol_vdt_jm.exchange.biochemical_co2,
+                        O2,
+                    )))
+            all(is_valid, (fl_jb_vc, fl_jb_vq, fl_vdt_vc, fl_vdt_jm)) ||
+                error("Fluorescence invalid at capacity_fraction = $factor")
 
-        (;
-            capacity_fraction = factor,
-            jb_rubisco_psii_yield = fl_jb_vc.psii_fluorescence_yield,
-            jb_b6f_psii_yield = fl_jb_vq.psii_fluorescence_yield,
-            jb_rubisco_total_yield = fl_jb_vc.total_fluorescence_yield,
-            jb_b6f_total_yield = fl_jb_vq.total_fluorescence_yield,
-            jb_rubisco_npq = fl_jb_vc.npq,
-            jb_b6f_npq = fl_jb_vq.npq,
-            jb_rubisco_q2 = fl_jb_vc.psii_open_fraction,
-            jb_b6f_q2 = fl_jb_vq.psii_open_fraction,
-            vdt_rubisco_yield = fl_vdt_vc.fluorescence_yield,
-            vdt_jmax_yield = fl_vdt_jm.fluorescence_yield,
-        )
-    end
+            (;
+                capacity_fraction = factor,
+                jb_rubisco_psii_yield = fl_jb_vc.psii_fluorescence_yield,
+                jb_b6f_psii_yield = fl_jb_vq.psii_fluorescence_yield,
+                jb_rubisco_total_yield = fl_jb_vc.total_fluorescence_yield,
+                jb_b6f_total_yield = fl_jb_vq.total_fluorescence_yield,
+                jb_rubisco_npq = fl_jb_vc.npq,
+                jb_b6f_npq = fl_jb_vq.npq,
+                jb_rubisco_q2 = fl_jb_vc.psii_open_fraction,
+                jb_b6f_q2 = fl_jb_vq.psii_open_fraction,
+                vdt_rubisco_yield = fl_vdt_vc.fluorescence_yield,
+                vdt_jmax_yield = fl_vdt_jm.fluorescence_yield,
+            )
+        end
 
     return Dict(
         "cytochrome_light" => light_rows,

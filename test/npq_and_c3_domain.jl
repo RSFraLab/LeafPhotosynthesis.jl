@@ -43,7 +43,7 @@ end
         @test isfinite(photosynthesize(c3with(), site).net_assimilation)
         @test isfinite(photosynthesize(c3with(; gs = 0), site).net_assimilation)   # Γ* = 0 (zero O2)
         for bad in ((; vcmax = -60), (; kc = -1e-3), (; kc = 0), (; ko = 0), (; gs = -4.3),
-                (; rd = -0.9), (; jmax = -100))
+            (; rd = -0.9), (; jmax = -100))
             model = c3with(; bad...)
             @test all(isnan, values(photosynthesize(model, site)))
             @test all(isnan, values(biochemical_turnover(model, site)))

@@ -16,7 +16,7 @@ include("setup/gu_2019.jl")
 # - the lake relations between the detector's own PAM quantities (apparent Fv/Fm and
 #   photochemical yield of the benchmark), with the qL(PAR) of Gu et al. Fig. 1c, which is
 #   such a PAM quantity, at every drought stage.
-function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT<:AbstractFloat}
+function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT <: AbstractFloat}
     jb = evaluate_flexas_point(case, ppfd)
     inputs = flexas_photosystem_inputs(case, ppfd)
     r_jb = fluorescence(case.fl_cyto, inputs)
@@ -37,7 +37,9 @@ function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT<:AbstractF
     excitation = inputs.psii_excitation
     apparent_flow = pam.apparent_photochemical_yield * excitation
     q_measured = measured_open_fraction(ref.settings, ppfd)
-    r_measured = fluorescence(apparent, PSIIOpenFractionInputs(excitation, apparent_flow, q_measured))
+    r_measured = fluorescence(
+        apparent, PSIIOpenFractionInputs(excitation, apparent_flow, q_measured),
+    )
     # The measured Fs/Fo as an emitted flux, and what Eq. 21 makes of it: the open fraction
     # that reproduces the observation at the apparent electron flow of the benchmark, and
     # the electron flow at the open fraction of Gu et al. Fig. 1c.
@@ -45,7 +47,9 @@ function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT<:AbstractF
     flow_at(q) = electron_flow_from_fluorescence(apparent,
         ObservedFluorescenceInputs(observed * fo_yield * excitation, one(FT), one(FT), q))
     # The lake qL a PSII-only fluorometer would report for the connected-units model.
-    ideal_pam = pam_fluorescence(case.pam_ideal, case.fl_cyto, r_jb, case.alpha2_dark, case.alpha1_dark)
+    ideal_pam = pam_fluorescence(
+        case.pam_ideal, case.fl_cyto, r_jb, case.alpha2_dark, case.alpha1_dark,
+    )
 
     return (;
         conductance_mmol = case.g_sw,
@@ -54,7 +58,8 @@ function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT<:AbstractF
         johnson_berry_pam2000 = jb.pam2000_fs_over_fo,
         lake_model_open_fraction = lake_model,
         # NaN where the transferred qL allows less photochemistry than the benchmark has.
-        lake_measured_open_fraction = is_valid(r_measured) ? FT(fs_over_fo(apparent, r_measured)) : FT(NaN),
+        lake_measured_open_fraction = is_valid(r_measured) ? FT(fs_over_fo(apparent, r_measured)) :
+                                      FT(NaN),
         johnson_berry_psii = jb.psii_fs_over_fo,
         lake_model_open_fraction_psii = FT(fs_over_fo(ref.host_lake, r_model)),
         psii_photochemical_yield = r_model.photochemical_yield,
@@ -72,7 +77,7 @@ function gu_flexas_point(ref, case, ppfd::FT, observed::FT) where {FT<:AbstractF
     )
 end
 
-function gu_2019_curves(::Type{FT}) where {FT<:AbstractFloat}
+function gu_2019_curves(::Type{FT}) where {FT <: AbstractFloat}
     ref = setup_gu_2019(FT)
     s = ref.settings
     fig1c, fig4c = s["digitized_figure1c"], s["digitized_figure4c"]
@@ -108,11 +113,16 @@ function gu_2019_curves(::Type{FT}) where {FT<:AbstractFloat}
     sif_rows = map(sif_grid) do sif
         flow = electron_flow_from_fluorescence(
             ref.paper_lake,
-            ObservedFluorescenceInputs(sif, f2["escape_probability"], f2["psii_fraction_of_sif"], f2["open_fraction"]),
+            ObservedFluorescenceInputs(
+                sif, f2["escape_probability"], f2["psii_fraction_of_sif"],
+                f2["open_fraction"],
+            ),
         )
         gpp = map(resistances) do r_sb
             leaf = prescribed_electron_flow_exchange(ref.paper_lake, flow, r_sb, s)
-            exchange = gas_exchange(leaf.photosynthesis, leaf.environment, leaf.state, leaf.diffusion)
+            exchange = gas_exchange(
+                leaf.photosynthesis, leaf.environment, leaf.state, leaf.diffusion,
+            )
             is_valid(exchange) || error("Invalid gas exchange at SIF = $sif, r_sb = $r_sb")
             exchange.net_assimilation + exchange.respiration
         end
@@ -133,14 +143,25 @@ function gu_2019_curves(::Type{FT}) where {FT<:AbstractFloat}
     x, dig = fx["experiment"], fx["digitized_flexas_2002"]
     conductances = FT.(x["fig2_conductances_mmol"])
     cases = [setup_flexas_2002(FT; g_sw_mmol = g, enable_nonstomatal = true) for g in conductances]
-    flexas_rows = reduce(vcat, map(cases) do case
-        prefix = "g" * string(round(Int, Float64(case.g_sw)))
-        lit = [(p, y) for (p, y) in zip(FT.(dig[prefix * "_ppfd"]), FT.(dig[prefix * "_fs_over_fo"])) if p > zero(FT)]
-        [gu_flexas_point(ref, case, ppfd, observed) for (ppfd, observed) in lit]
-    end)
-    inset = Dict(g => y for (g, y) in zip(FT.(dig["inset_conductances_mmol"]), FT.(dig["inset_fs_over_fo"])))
-    inset_rows = [gu_flexas_point(ref, case, x["inset_ppfd"], inset[case.g_sw])
-        for case in sort(cases; by = c -> c.g_sw)]
+    flexas_rows = reduce(
+        vcat,
+        map(cases) do case
+            prefix = "g" * string(round(Int, Float64(case.g_sw)))
+            lit = [
+                (p, y) for (p, y) in zip(
+                    FT.(dig[prefix * "_ppfd"]), FT.(dig[prefix * "_fs_over_fo"]),
+                ) if p > zero(FT)
+            ]
+            [gu_flexas_point(ref, case, ppfd, observed) for (ppfd, observed) in lit]
+        end,
+    )
+    inset = Dict(g => y for (g, y) in zip(
+        FT.(dig["inset_conductances_mmol"]), FT.(dig["inset_fs_over_fo"]),
+    ))
+    inset_rows = [
+        gu_flexas_point(ref, case, x["inset_ppfd"], inset[case.g_sw])
+        for case in sort(cases; by = c -> c.g_sw)
+    ]
 
     # 4. The Fig. 1c light response (measured qL and NPQ, no photosynthesis model, no PSI)
     #    against the two least-stressed Flexas curves, linearly interpolated to the Fig. 1c
@@ -162,10 +183,14 @@ function gu_2019_curves(::Type{FT}) where {FT<:AbstractFloat}
         :johnson_berry_psii, :lake_model_open_fraction_psii)
     function score(rows, field)
         valid = [r for r in rows if !isnan(getproperty(r, field))]
-        return flexas_rmse(FT, [getproperty(r, field) for r in valid], [r.observed_fs_over_fo for r in valid])
+        return flexas_rmse(
+            FT, [getproperty(r, field) for r in valid], [r.observed_fs_over_fo for r in valid],
+        )
     end
     summary_rows = map(fields) do field
-        by_g = [score([r for r in flexas_rows if r.conductance_mmol == g], field) for g in conductances]
+        by_g = [score(
+                [r for r in flexas_rows if r.conductance_mmol == g], field,
+            ) for g in conductances]
         (;
             formulation = String(field),
             lit_fig2_rmse = score(flexas_rows, field),
@@ -186,7 +211,7 @@ function gu_2019_curves(::Type{FT}) where {FT<:AbstractFloat}
 end
 
 # Observed Fs/Fo of one digitized Flexas curve at `par`, held at the last point beyond it.
-function interpolate_observation(::Type{FT}, dig, prefix, par) where {FT<:AbstractFloat}
+function interpolate_observation(::Type{FT}, dig, prefix, par) where {FT <: AbstractFloat}
     xs, ys = FT.(dig[prefix * "_ppfd"]), FT.(dig[prefix * "_fs_over_fo"])
     par >= xs[end] && return ys[end]
     i = findlast(<=(par), xs)

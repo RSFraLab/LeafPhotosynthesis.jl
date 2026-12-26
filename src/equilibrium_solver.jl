@@ -40,21 +40,22 @@ Configure numerical tolerances and iteration limits for [`equilibrium_gas_exchan
 `flux_rtol` [-] must be finite and nonnegative with at least one positive
 CO₂ tolerance and one positive flux tolerance; `max_iterations` must be a positive integer.
 """
-Base.@kwdef struct EquilibriumSolver{FT<:Real,M<:AbstractEquilibriumMethod} <: AbstractLeafScalar
+Base.@kwdef struct EquilibriumSolver{FT <: Real, M <: AbstractEquilibriumMethod} <:
+                   AbstractLeafScalar
     method::M
     co2_atol::FT
     co2_rtol::FT
     flux_atol::FT
     flux_rtol::FT
     max_iterations::Int
-    function EquilibriumSolver{FT,M}(
-        fields::Vararg{Any,6},
-    ) where {FT<:Real,M<:AbstractEquilibriumMethod}
-        s = new{FT,M}(continuous_fields(FT, EquilibriumSolver{FT,M}, fields)...)
+    function EquilibriumSolver{FT, M}(
+        fields::Vararg{Any, 6},
+    ) where {FT <: Real, M <: AbstractEquilibriumMethod}
+        s = new{FT, M}(continuous_fields(FT, EquilibriumSolver{FT, M}, fields)...)
         all(is_nonnegative, (s.co2_atol, s.co2_rtol, s.flux_atol, s.flux_rtol)) ||
             throw(ArgumentError("tolerances must be nonnegative and finite"))
         (is_positive(s.co2_atol) || is_positive(s.co2_rtol)) &&
-            (is_positive(s.flux_atol) || is_positive(s.flux_rtol)) ||
+        (is_positive(s.flux_atol) || is_positive(s.flux_rtol)) ||
             throw(ArgumentError("each residual needs a positive tolerance"))
         s.max_iterations > 0 || throw(ArgumentError("max_iterations must be positive"))
         return s
@@ -68,8 +69,15 @@ EquilibriumSolver(
     flux_rtol::Real,
     max_iterations::Integer,
 ) = EquilibriumSolver{
-    scalar_type(EquilibriumSolver, co2_atol, co2_rtol, flux_atol, flux_rtol),typeof(method),
-}(method, co2_atol, co2_rtol, flux_atol, flux_rtol, max_iterations)
+    scalar_type(EquilibriumSolver, co2_atol, co2_rtol, flux_atol, flux_rtol), typeof(method),
+}(
+    method,
+    co2_atol,
+    co2_rtol,
+    flux_atol,
+    flux_rtol,
+    max_iterations,
+)
 
 """
     EquilibriumStatus
@@ -160,15 +168,15 @@ any other status every scalar of `exchange` is `NaN` (`EquilibriumInvalidInput`,
 `EquilibriumInvalidBracket`) or the result is the best point found (`EquilibriumIterationLimit`,
 `EquilibriumPrecisionLimit`).
 """
-Base.@kwdef struct EquilibriumSolution{FT<:Real,X<:NamedTuple} <: AbstractLeafScalar
+Base.@kwdef struct EquilibriumSolution{FT <: Real, X <: NamedTuple} <: AbstractLeafScalar
     exchange::X
     stomatal_conductance::FT
     co2_residual::FT
     bracket_width::FT
     iterations::Int
     status::EquilibriumStatus
-    EquilibriumSolution{FT,X}(fields::Vararg{Any,6}) where {FT<:Real,X<:NamedTuple} =
-        new{FT,X}(continuous_fields(FT, EquilibriumSolution{FT,X}, fields)...)
+    EquilibriumSolution{FT, X}(fields::Vararg{Any, 6}) where {FT <: Real, X <: NamedTuple} =
+        new{FT, X}(continuous_fields(FT, EquilibriumSolution{FT, X}, fields)...)
 end
 EquilibriumSolution(
     exchange::NamedTuple,
@@ -177,7 +185,7 @@ EquilibriumSolution(
     bracket_width::FT,
     iterations::Int,
     status::EquilibriumStatus,
-) where {FT<:Real} = EquilibriumSolution{FT,typeof(exchange)}(
+) where {FT <: Real} = EquilibriumSolution{FT, typeof(exchange)}(
     exchange, stomatal_conductance, co2_residual, bracket_width, iterations, status,
 )
 
@@ -205,8 +213,10 @@ EquilibriumSolution(
 @inline function invalid_equilibrium(::Type{OutFT}, status, p, r, supply) where {OutFT}
     n = OutFT(NaN)
     _, transport, extras = electron_state(p, r, supply, n)
-    exchange = invalid_result(OutFT, exchange_result(invalid_carbon(OutFT), transport, extras, n, n, n, n, n))
-    return EquilibriumSolution{OutFT,typeof(exchange)}(exchange, n, n, n, 0, status)
+    exchange = invalid_result(
+        OutFT, exchange_result(invalid_carbon(OutFT), transport, extras, n, n, n, n, n),
+    )
+    return EquilibriumSolution{OutFT, typeof(exchange)}(exchange, n, n, n, 0, status)
 end
 
 # Stomatal H₂O conductance and its derivative `∂g_sw/∂C_c` at fixed biochemical-site CO₂ `C_c`, net
@@ -236,13 +246,17 @@ end
         # conductance. This is a negative bracket endpoint, never a physical root.
         resistance = inv(d.boundary_co2) + inv(d.mesophyll_co2)
         residual = env.ambient_co2 - co2 - flux * resistance
-        return (; residual = S(residual), derivative = S(-one(co2) - slope * conversion * resistance),
+        return (;
+            residual = S(residual), derivative = S(-one(co2) - slope * conversion * resistance),
             assimilation, gs = S(g0), surface, resistance = S(resistance), physical = false)
     end
-    gs, dgs = solve_stomatal_conductance(S, base, water, env, g0, coeff, assimilation, slope, surface)
+    gs, dgs = solve_stomatal_conductance(
+        S, base, water, env, g0, coeff, assimilation, slope, surface,
+    )
     resistance = inv(d.boundary_co2) + d.diffusivity_ratio / gs + inv(d.mesophyll_co2)
     residual = env.ambient_co2 - co2 - flux * resistance
-    derivative = -one(co2) - slope * conversion * resistance + flux * d.diffusivity_ratio * dgs / gs^2
+    derivative =
+        -one(co2) - slope * conversion * resistance + flux * d.diffusivity_ratio * dgs / gs^2
     return (; residual = S(residual), derivative = S(derivative), assimilation, gs, surface,
         resistance = S(resistance), physical = true)
 end
@@ -251,22 +265,33 @@ end
     e.physical && isfinite(e.residual) || return false
     supply = (env.ambient_co2 - co2) / e.resistance * d.mole_to_micromole / env.pressure
     flux_error = e.residual / e.resistance * d.mole_to_micromole / env.pressure
-    return is_at_most(abs(e.residual), solver.co2_atol + solver.co2_rtol * max(abs(env.ambient_co2), abs(co2))) &&
-        is_at_most(abs(flux_error), solver.flux_atol + solver.flux_rtol * max(abs(e.assimilation), abs(supply)))
+    return is_at_most(
+        abs(e.residual),
+        solver.co2_atol + solver.co2_rtol * max(abs(env.ambient_co2), abs(co2)),
+    ) &&
+           is_at_most(
+        abs(flux_error),
+        solver.flux_atol + solver.flux_rtol * max(abs(e.assimilation), abs(supply)),
+    )
 end
 
 # Zero-cost no-op on hardware floats; on dual scalars, three safeguarded Newton
 # updates apply the implicit function theorem (-df/dθ / (df/dCc)) to machine
 # precision for both gradients and Hessians, even at coarse primal tolerances.
-@inline polish_equilibrium_tangent(co2::S, lo, hi, p, r, supply, env, d, base, water, g0, coeff, status) where {S<:AbstractFloat} = co2
-@inline function polish_equilibrium_tangent(co2::S, lo, hi, p, r, supply, env, d, base, water, g0, coeff, status) where {S<:Real}
+@inline polish_equilibrium_tangent(
+    co2::S, lo, hi, p, r, supply, env, d, base, water, g0, coeff, status,
+) where {S <: AbstractFloat} = co2
+@inline function polish_equilibrium_tangent(
+    co2::S, lo, hi, p, r, supply, env, d, base, water, g0, coeff, status,
+) where {S <: Real}
     status == EquilibriumConverged || return co2
     lo_p = primal_scalar(lo)
     hi_p = primal_scalar(hi)
     x = co2
     for _ in 1:3
         e = equilibrium_residual(x, p, r, supply, env, d, base, water, g0, coeff)
-        (e.physical && isfinite(e.residual) && isfinite(e.derivative) && !iszero(primal_scalar(e.derivative))) || break
+        (e.physical && isfinite(e.residual) && isfinite(e.derivative) &&
+         !iszero(primal_scalar(e.derivative))) || break
         cand = S(x - e.residual / e.derivative)
         (isfinite(cand) && lo_p <= primal_scalar(cand) <= hi_p) || break
         x = cand
@@ -276,23 +301,34 @@ end
 
 # Assemble the solution at `co2`; outside the model's electron domain the solve is invalid.
 @inline function equilibrium_result(
-    ::Type{OutFT}, co2, p, r, electrons, supply, env, d, base, water, g0, coeff, width, iterations, status,
+    ::Type{OutFT}, co2, p, r, electrons, supply, env, d, base, water, g0, coeff, width, iterations,
+    status,
 ) where {OutFT}
     co2_s = OutFT(co2)
     valid, transport, extras = electron_state(p, r, supply, co2_s)
     valid || return invalid_equilibrium(OutFT, EquilibriumInvalidInput, p, r, supply)
     e = equilibrium_residual(co2_s, p, r, electrons, env, d, base, water, g0, coeff)
-    carbon = typed_result(OutFT, carbon_assimilation(
-        r, co2_s, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
-    ))
+    carbon = typed_result(
+        OutFT,
+        carbon_assimilation(
+            r, co2_s, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+        ),
+    )
     conductance = OutFT(inv(e.resistance))
     flux_residual = e.residual * conductance * d.mole_to_micromole / env.pressure
-    intercellular = co2_s + carbon.net_assimilation * env.pressure / (d.mole_to_micromole * d.mesophyll_co2)
-    exchange = typed_result(OutFT, exchange_result(
-        carbon, transport, extras, e.surface, intercellular, co2_s, conductance, flux_residual,
-    ))
+    intercellular =
+        co2_s + carbon.net_assimilation * env.pressure / (d.mole_to_micromole * d.mesophyll_co2)
+    exchange = typed_result(
+        OutFT,
+        exchange_result(
+            carbon, transport, extras, e.surface, intercellular, co2_s, conductance,
+            flux_residual,
+        ),
+    )
     # The solution constructor converts the solver scalars to OutFT.
-    return EquilibriumSolution{OutFT,typeof(exchange)}(exchange, e.gs, e.residual, width, iterations, status)
+    return EquilibriumSolution{OutFT, typeof(exchange)}(
+        exchange, e.gs, e.residual, width, iterations, status,
+    )
 end
 
 @inline midpoint(lo, hi) = lo + (hi - lo) / 2
@@ -301,8 +337,8 @@ end
 @inline function equilibrium_step(method::SafeguardedNewton, x, e, lo, hi, iteration)
     candidate = x - e.residual / e.derivative
     return iteration % method.bisection_interval != 0 && isfinite(candidate) &&
-        strictly_between(candidate, lo, hi) && primal_scalar(candidate) != primal_scalar(x) ?
-        oftype(x, candidate) : midpoint(lo, hi)
+           strictly_between(candidate, lo, hi) && primal_scalar(candidate) != primal_scalar(x) ?
+           oftype(x, candidate) : midpoint(lo, hi)
 end
 
 """
@@ -417,20 +453,26 @@ function equilibrium_gas_exchange(
     stomata::SteadyStateStomata,
     env::GasExchangeEnvironment{FT},
     d::SeriesDiffusion,
-    water::Union{WaterVaporDiffusion,PrescribedLeafHumidity},
+    water::Union{WaterVaporDiffusion, PrescribedLeafHumidity},
     solver::EquilibriumSolver,
     excitation::AbstractExcitation = BroadbandExcitation(),
-    initial_co2::Union{Nothing,Real} = nothing,
-) where {FT<:Real}
-    require_compatible(equilibrium_gas_exchange, p, stomata, env, d, water, solver, excitation, initial_co2)
+    initial_co2::Union{Nothing, Real} = nothing,
+) where {FT <: Real}
+    require_compatible(
+        equilibrium_gas_exchange, p, stomata, env, d, water, solver, excitation, initial_co2,
+    )
     continuous_or_nothing(initial_co2) ||
-        throw(MethodError(equilibrium_gas_exchange, (p, stomata, env, d, water, solver, excitation, initial_co2)))
+        throw(MethodError(
+            equilibrium_gas_exchange, (p, stomata, env, d, water, solver, excitation, initial_co2),
+        ))
     base = base_stomatal_target(stomata.target)
     g0, coeff = closure_coefficients(stomata.target, env, d, water)
     r, electrons, supply = light_supply(p, env, excitation)
     OutFT = working_type(p, stomata, env, d, water, solver, excitation)
-    valid_equilibrium_inputs(env, d, water, stomata.target, g0) && valid_excitation(excitation, env.absorbed_par) &&
-        is_nonnegative(coeff) && valid_equilibrium_biochemistry(p, r) && is_nonnegative(electrons) ||
+    valid_equilibrium_inputs(env, d, water, stomata.target, g0) &&
+    valid_excitation(excitation, env.absorbed_par) &&
+    is_nonnegative(coeff) && valid_equilibrium_biochemistry(p, r) &&
+    is_nonnegative(electrons) ||
         return invalid_equilibrium(OutFT, EquilibriumInvalidInput, p, r, supply)
     if is_zero(g0)
         _, gain_air = stomatal_target_coefficients(stomata.target, env, d)
@@ -440,28 +482,49 @@ function equilibrium_gas_exchange(
     end
     resistance0 = inv(d.boundary_co2) + d.diffusivity_ratio / g0 + inv(d.mesophyll_co2)
     if iszero(primal_scalar(electrons)) || iszero(primal_scalar(r.vcmax))
-        x = OutFT(env.ambient_co2 + r.respiration * env.pressure / d.mole_to_micromole * resistance0)
+        x = OutFT(env.ambient_co2 +
+              r.respiration * env.pressure / d.mole_to_micromole * resistance0)
         e = equilibrium_residual(x, p, r, electrons, env, d, base, water, g0, coeff)
-        status = equilibrium_resolved(e, x, env, d, solver) ? EquilibriumConverged : EquilibriumPrecisionLimit
+        status =
+            equilibrium_resolved(e, x, env, d, solver) ? EquilibriumConverged :
+            EquilibriumPrecisionLimit
         x_pol = polish_equilibrium_tangent(
-            x, zero(OutFT), x + primal_max(one(OutFT), x), p, r, electrons, env, d, base, water, g0, coeff, status,
+            x, zero(OutFT), x + primal_max(
+                one(OutFT), x,
+            ), p, r, electrons, env, d, base, water, g0, coeff, status,
         )
-        return equilibrium_result(OutFT, x_pol, p, r, electrons, supply, env, d, base, water, g0, coeff, zero(OutFT), 0, status)
+        return equilibrium_result(
+            OutFT, x_pol, p, r, electrons, supply, env, d, base, water, g0, coeff, zero(OutFT), 0,
+            status,
+        )
     end
     lo = zero(OutFT)
     elo = equilibrium_residual(lo, p, r, electrons, env, d, base, water, g0, coeff)
-    hi = OutFT(env.ambient_co2 + primal_max(-elo.assimilation, zero(elo.assimilation)) * env.pressure / d.mole_to_micromole * resistance0)
+    hi = OutFT(env.ambient_co2 +
+          primal_max(
+        -elo.assimilation, zero(elo.assimilation),
+    ) * env.pressure / d.mole_to_micromole * resistance0)
     ehi = equilibrium_residual(hi, p, r, electrons, env, d, base, water, g0, coeff)
     if equilibrium_resolved(elo, lo, env, d, solver)
-        x_lo = polish_equilibrium_tangent(lo, lo, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged)
-        return equilibrium_result(OutFT, x_lo, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, 0, EquilibriumConverged)
+        x_lo = polish_equilibrium_tangent(
+            lo, lo, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged,
+        )
+        return equilibrium_result(
+            OutFT, x_lo, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, 0,
+            EquilibriumConverged,
+        )
     end
     if equilibrium_resolved(ehi, hi, env, d, solver)
-        x_hi = polish_equilibrium_tangent(hi, lo, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged)
-        return equilibrium_result(OutFT, x_hi, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, 0, EquilibriumConverged)
+        x_hi = polish_equilibrium_tangent(
+            hi, lo, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged,
+        )
+        return equilibrium_result(
+            OutFT, x_hi, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, 0,
+            EquilibriumConverged,
+        )
     end
     isfinite(hi) && isfinite(elo.residual) && isfinite(ehi.residual) &&
-        is_at_most(zero(OutFT), elo.residual) && is_at_most(ehi.residual, zero(OutFT)) ||
+    is_at_most(zero(OutFT), elo.residual) && is_at_most(ehi.residual, zero(OutFT)) ||
         return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
     x = if isnothing(initial_co2)
         midpoint(lo, hi)
@@ -473,7 +536,10 @@ function equilibrium_gas_exchange(
     if ehi.physical && exceeds(best_error, abs(ehi.residual))
         best, best_error = hi, OutFT(abs(ehi.residual))
     end
-    return solve_bracket(OutFT, x, lo, hi, best, best_error, p, r, electrons, supply, env, d, base, water, g0, coeff, solver)
+    return solve_bracket(
+        OutFT, x, lo, hi, best, best_error, p, r, electrons, supply, env, d, base, water, g0, coeff,
+        solver,
+    )
 end
 
 @inline continuous_or_nothing(::Nothing) = true
@@ -482,18 +548,26 @@ end
 # Safeguarded iteration on the pressure residual inside the bracket [lo, hi], starting at
 # `x`; `best` is the physical point with the smallest residual seen so far.
 function solve_bracket(
-    ::Type{OutFT}, x, lo, hi, best, best_error, p, r, electrons, supply, env, d, base, water, g0, coeff, solver,
+    ::Type{OutFT}, x, lo, hi, best, best_error, p, r, electrons, supply, env, d, base, water, g0,
+    coeff, solver,
 ) where {OutFT}
     lo_orig, hi_orig = lo, hi
     for iteration in 1:solver.max_iterations
         e = equilibrium_residual(x, p, r, electrons, env, d, base, water, g0, coeff)
-        isfinite(e.residual) || return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
+        isfinite(e.residual) ||
+            return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
         if e.physical && exceeds(best_error, abs(e.residual))
             best, best_error = x, OutFT(abs(e.residual))
         end
         if equilibrium_resolved(e, x, env, d, solver)
-            x_pol = polish_equilibrium_tangent(x, lo_orig, hi_orig, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged)
-            return equilibrium_result(OutFT, x_pol, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, iteration, EquilibriumConverged)
+            x_pol = polish_equilibrium_tangent(
+                x, lo_orig, hi_orig, p, r, electrons, env, d, base, water, g0, coeff,
+                EquilibriumConverged,
+            )
+            return equilibrium_result(
+                OutFT, x_pol, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo,
+                iteration, EquilibriumConverged,
+            )
         end
         if exceeds(e.residual, zero(OutFT))
             lo = x
@@ -502,11 +576,15 @@ function solve_bracket(
         end
         candidate = equilibrium_step(solver.method, x, e, lo, hi, iteration)
         if !strictly_between(candidate, lo, hi)
-            return equilibrium_result(OutFT, best, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, iteration, EquilibriumPrecisionLimit)
+            return equilibrium_result(
+                OutFT, best, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo,
+                iteration, EquilibriumPrecisionLimit,
+            )
         end
         x = candidate
     end
-    return equilibrium_result(OutFT, best, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo,
+    return equilibrium_result(
+        OutFT, best, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo,
         solver.max_iterations, EquilibriumIterationLimit)
 end
 
@@ -524,25 +602,37 @@ function zero_minimum_conductance_equilibrium(
     ::Type{OutFT}, p, r, electrons, supply, env, d, base, water, coeff, gain_air, solver,
 ) where {OutFT}
     g0 = zero(OutFT)
-    (is_zero(electrons) || is_zero(r.vcmax)) && return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
-    gamma, gamma_hi, width, iterations, status = compensation_co2(OutFT, p, r, electrons, env, solver)
+    (is_zero(electrons) || is_zero(r.vcmax)) &&
+        return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
+    gamma, gamma_hi, width, iterations, status = compensation_co2(
+        OutFT, p, r, electrons, env, solver,
+    )
     status == EquilibriumInvalidBracket && return invalid_equilibrium(OutFT, status, p, r, supply)
     status == EquilibriumConverged || return closed_stomata_result(
         OutFT, gamma, p, r, electrons, supply, env, d, width, iterations, status,
     )
     if is_positive(gain_air)
-        open = env.ambient_co2 - gamma - env.pressure / d.mole_to_micromole * d.diffusivity_ratio * env.ambient_co2 / gain_air
+        open =
+            env.ambient_co2 - gamma -
+            env.pressure / d.mole_to_micromole * d.diffusivity_ratio * env.ambient_co2 / gain_air
         if exceeds(open, zero(open))
             lo, hi = OutFT(gamma_hi), OutFT(env.ambient_co2)
             ehi = equilibrium_residual(hi, p, r, electrons, env, d, base, water, g0, coeff)
             isfinite(ehi.residual) && is_at_most(ehi.residual, zero(OutFT)) ||
                 return invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
             if equilibrium_resolved(ehi, hi, env, d, solver)
-                x_hi = polish_equilibrium_tangent(hi, lo, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged)
-                return equilibrium_result(OutFT, x_hi, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo, 0, EquilibriumConverged)
+                x_hi = polish_equilibrium_tangent(
+                    hi, lo, hi, p, r, electrons, env, d, base, water, g0, coeff,
+                    EquilibriumConverged,
+                )
+                return equilibrium_result(
+                    OutFT, x_hi, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo,
+                    0, EquilibriumConverged,
+                )
             end
             best_error = ehi.physical ? OutFT(abs(ehi.residual)) : OutFT(Inf)
-            sol = exceeds(hi, lo) ?
+            sol =
+                exceeds(hi, lo) ?
                 solve_bracket(OutFT, midpoint(lo, hi), lo, hi, hi, best_error,
                     p, r, electrons, supply, env, d, base, water, g0, coeff, solver) :
                 invalid_equilibrium(OutFT, EquilibriumInvalidBracket, p, r, supply)
@@ -557,32 +647,49 @@ function zero_minimum_conductance_equilibrium(
             # the lower end to just above Γ where A_n > 0 and retry; if no positive-residual
             # bracket remains, the open root is indistinguishable from Γ (closed-stomata limit).
             a_g, slope_g = assimilation_and_slope(
-                r, gamma, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+                r, gamma, env.oxygen, electrons, p.stoichiometry, p.limitation,
+                p.assimilation_sign,
             )
             # The stale-bracket case requires A_n ≤ 0 at the returned compensation point.
             exceeds(a_g, zero(a_g)) && return sol
             upper = exceeds(gamma_hi, gamma) ? primal_min(OutFT(gamma_hi), hi) : hi
-            lo_tight = compensation_upper_bracket(OutFT, gamma, a_g, slope_g, upper, p, r, electrons, env)
+            lo_tight = compensation_upper_bracket(
+                OutFT, gamma, a_g, slope_g, upper, p, r, electrons, env,
+            )
             if exceeds(hi, lo_tight)
-                elo = equilibrium_residual(lo_tight, p, r, electrons, env, d, base, water, g0, coeff)
+                elo = equilibrium_residual(
+                    lo_tight, p, r, electrons, env, d, base, water, g0, coeff,
+                )
                 if isfinite(elo.residual) && exceeds(elo.residual, zero(OutFT))
                     if equilibrium_resolved(elo, lo_tight, env, d, solver)
-                        x_lo = polish_equilibrium_tangent(lo_tight, lo_tight, hi, p, r, electrons, env, d, base, water, g0, coeff, EquilibriumConverged)
-                        return equilibrium_result(OutFT, x_lo, p, r, electrons, supply, env, d, base, water, g0, coeff, hi - lo_tight, 0, EquilibriumConverged)
+                        x_lo = polish_equilibrium_tangent(
+                            lo_tight, lo_tight, hi, p, r, electrons, env, d, base, water, g0,
+                            coeff,
+                            EquilibriumConverged,
+                        )
+                        return equilibrium_result(
+                            OutFT, x_lo, p, r, electrons, supply, env, d, base, water, g0, coeff,
+                            hi - lo_tight, 0, EquilibriumConverged,
+                        )
                     end
-                    best_t, best_err_t = elo.physical ? (lo_tight, OutFT(abs(elo.residual))) : (hi, best_error)
+                    best_t, best_err_t =
+                        elo.physical ? (lo_tight, OutFT(abs(elo.residual))) : (hi, best_error)
                     if ehi.physical && exceeds(best_err_t, abs(ehi.residual))
                         best_t, best_err_t = hi, OutFT(abs(ehi.residual))
                     end
-                    return solve_bracket(OutFT, midpoint(lo_tight, hi), lo_tight, hi, best_t, best_err_t,
+                    return solve_bracket(
+                        OutFT, midpoint(lo_tight, hi), lo_tight, hi, best_t, best_err_t,
                         p, r, electrons, supply, env, d, base, water, g0, coeff, solver)
                 end
             end
         end
     end
-    gamma_pol = polish_compensation_tangent(gamma, OutFT(r.gamma_star), gamma_hi, p, r, electrons, env)
+    gamma_pol = polish_compensation_tangent(
+        gamma, OutFT(r.gamma_star), gamma_hi, p, r, electrons, env,
+    )
     return closed_stomata_result(
-        OutFT, gamma_pol, p, r, electrons, supply, env, d, width, iterations, EquilibriumStomataClosed,
+        OutFT, gamma_pol, p, r, electrons, supply, env, d, width, iterations,
+        EquilibriumStomataClosed,
     )
 end
 
@@ -605,7 +712,8 @@ end
         (isfinite(cand) && cand > c && (!has_upper || cand < hi_p)) || break
         c = cand
         a_c, s_c = assimilation_and_slope(
-            r, OutFT(c), env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+            r, OutFT(c), env.oxygen, electrons, p.stoichiometry, p.limitation,
+            p.assimilation_sign,
         )
         a_p, s_p = primal_scalar(a_c), primal_scalar(s_c)
         a_p > zero(PFT) && return OutFT(c)
@@ -615,7 +723,8 @@ end
         c_try = c + step
         (isfinite(c_try) && c_try > c && (!has_upper || c_try < hi_p)) || break
         a_c, _ = assimilation_and_slope(
-            r, OutFT(c_try), env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+            r, OutFT(c_try), env.oxygen, electrons, p.stoichiometry, p.limitation,
+            p.assimilation_sign,
         )
         primal_scalar(a_c) > zero(PFT) && return OutFT(c_try)
         step += step
@@ -635,7 +744,9 @@ function compensation_co2(::Type{OutFT}, p, r, electrons, env, solver) where {Ou
     exceeds(capacity, r.respiration) ||
         return (OutFT(NaN), OutFT(NaN), OutFT(NaN), 0, EquilibriumInvalidBracket)
     lo = OutFT(r.gamma_star)
-    hi = OutFT((capacity * r.gamma_star + r.respiration * primal_max(km, k)) / (capacity - r.respiration))
+    hi = OutFT((capacity * r.gamma_star + r.respiration * primal_max(
+        km, k,
+    )) / (capacity - r.respiration))
     is_zero(r.respiration) && return (lo, lo, zero(OutFT), 0, EquilibriumConverged)
     x = midpoint(lo, hi)
     for iteration in 1:solver.max_iterations
@@ -645,13 +756,18 @@ function compensation_co2(::Type{OutFT}, p, r, electrons, env, solver) where {Ou
         step = a / slope
         is_at_most(abs(a), solver.flux_atol + solver.flux_rtol * r.respiration) &&
             is_at_most(abs(step), solver.co2_atol + solver.co2_rtol * abs(x)) &&
-            return (OutFT(x), exceeds(a, zero(a)) ? OutFT(x) : hi, hi - lo, iteration, EquilibriumConverged)
+            return (
+                OutFT(x), exceeds(a, zero(a)) ? OutFT(x) : hi, hi - lo, iteration,
+                EquilibriumConverged,
+            )
         if exceeds(a, zero(a))
             hi = x
         else
             lo = x
         end
-        candidate = equilibrium_step(solver.method, x, (; residual = -a, derivative = -slope), lo, hi, iteration)
+        candidate = equilibrium_step(
+            solver.method, x, (; residual = -a, derivative = -slope), lo, hi, iteration,
+        )
         strictly_between(candidate, lo, hi) ||
             return (OutFT(x), hi, hi - lo, iteration, EquilibriumPrecisionLimit)
         x = candidate
@@ -660,8 +776,17 @@ function compensation_co2(::Type{OutFT}, p, r, electrons, env, solver) where {Ou
 end
 
 # Implicit-function tangent of Γ for dual scalars (no-op on floats), as for the open root.
-@inline polish_compensation_tangent(co2::S, lo, hi, p, r, electrons, env) where {S<:AbstractFloat} = co2
-@inline function polish_compensation_tangent(co2::S, lo, hi, p, r, electrons, env) where {S<:Real}
+@inline polish_compensation_tangent(
+    co2::S,
+    lo,
+    hi,
+    p,
+    r,
+    electrons,
+    env,
+) where {S <: AbstractFloat} =
+    co2
+@inline function polish_compensation_tangent(co2::S, lo, hi, p, r, electrons, env) where {S <: Real}
     x = co2
     for _ in 1:3
         a, slope = assimilation_and_slope(
@@ -687,14 +812,23 @@ end
     a, slope = assimilation_and_slope(
         r, co2_s, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
     )
-    carbon = typed_result(OutFT, carbon_assimilation(
-        r, co2_s, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
-    ))
+    carbon = typed_result(
+        OutFT,
+        carbon_assimilation(
+            r, co2_s, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
+        ),
+    )
     flux = carbon.net_assimilation * env.pressure / d.mole_to_micromole
     closed = zero(OutFT)
-    exchange = typed_result(OutFT, exchange_result(
-        carbon, transport, extras, env.ambient_co2 - flux / d.boundary_co2, co2_s + flux / d.mesophyll_co2,
-        co2_s, closed, -carbon.net_assimilation,
-    ))
-    return EquilibriumSolution{OutFT,typeof(exchange)}(exchange, closed, -a / slope, width, iterations, status)
+    exchange = typed_result(
+        OutFT,
+        exchange_result(
+            carbon, transport, extras, env.ambient_co2 - flux / d.boundary_co2,
+            co2_s + flux / d.mesophyll_co2,
+            co2_s, closed, -carbon.net_assimilation,
+        ),
+    )
+    return EquilibriumSolution{OutFT, typeof(exchange)}(
+        exchange, closed, -a / slope, width, iterations, status,
+    )
 end

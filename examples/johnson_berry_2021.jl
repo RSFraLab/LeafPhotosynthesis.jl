@@ -48,10 +48,13 @@ function johnson_berry_2021_curves(::Type{FT}) where {FT}
         beta_ku2 = state_transition_partition(base.rule, base.fl_ku2, base.photo, site)
         beta_ku10 = state_transition_partition(base.rule, base.fl_ku10, base.photo, site)
 
-        r_stat_ku2 = fluorescence(base.fl_ku2, fluorescence_inputs(base.photo, site, static_exc))
+        r_stat_ku2 =
+            fluorescence(base.fl_ku2, fluorescence_inputs(base.photo, site, static_exc))
         r_qt_ku2 = fluorescence(base.fl_ku2, fluorescence_inputs(base.photo, site, qt_exc_ku2))
-        r_stat_ku10 = fluorescence(base.fl_ku10, fluorescence_inputs(base.photo, site, static_exc))
-        r_qt_ku10 = fluorescence(base.fl_ku10, fluorescence_inputs(base.photo, site, qt_exc_ku10))
+        r_stat_ku10 =
+            fluorescence(base.fl_ku10, fluorescence_inputs(base.photo, site, static_exc))
+        r_qt_ku10 =
+            fluorescence(base.fl_ku10, fluorescence_inputs(base.photo, site, qt_exc_ku10))
         all(is_valid, (r_stat_ku2, r_qt_ku2, r_stat_ku10, r_qt_ku10)) ||
             error("Invalid Case 10 fluorescence at incident_par = $q_inc")
         dark = r_qt_ku2.status == FluorescenceDark

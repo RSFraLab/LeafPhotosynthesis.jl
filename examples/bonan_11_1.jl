@@ -26,12 +26,16 @@ function bonan_curves(::Type{FT}, settings) where {FT}
 
     # Each curve changes just one input. No photosynthesis equations are duplicated.
     return Dict(
-        "light" => [response(x, co2, temperature)
-            for x in e["light_start"]:e["light_step"]:e["light_stop"]],
+        "light" => [
+            response(x, co2, temperature)
+            for x in e["light_start"]:e["light_step"]:e["light_stop"]
+        ],
         "co2" => [response(light, x, temperature)
-            for x in e["co2_start"]:e["co2_step"]:e["co2_stop"]],
-        "temperature" => [response(light, co2, x)
-            for x in e["temperature_start"]:e["temperature_step"]:e["temperature_stop"]],
+         for x in e["co2_start"]:e["co2_step"]:e["co2_stop"]],
+        "temperature" => [
+            response(light, co2, x)
+            for x in e["temperature_start"]:e["temperature_step"]:e["temperature_stop"]
+        ],
     )
 end
 

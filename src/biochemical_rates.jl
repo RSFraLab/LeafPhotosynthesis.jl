@@ -8,12 +8,12 @@ Every field is an [`AbstractTemperatureResponse`](@ref); `gamma_star` may also b
 [`AbstractCompensationPoint`](@ref) component.
 """
 Base.@kwdef struct C3TemperatureResponse{
-    V<:AbstractTemperatureResponse,
-    J<:AbstractTemperatureResponse,
-    R<:AbstractTemperatureResponse,
-    C<:AbstractTemperatureResponse,
-    O<:AbstractTemperatureResponse,
-    G<:GammaStarLaw,
+    V <: AbstractTemperatureResponse,
+    J <: AbstractTemperatureResponse,
+    R <: AbstractTemperatureResponse,
+    C <: AbstractTemperatureResponse,
+    O <: AbstractTemperatureResponse,
+    G <: GammaStarLaw,
 } <: AbstractLeafScalar
     vcmax::V
     jmax::J
@@ -21,8 +21,8 @@ Base.@kwdef struct C3TemperatureResponse{
     kc::C
     ko::O
     gamma_star::G
-    C3TemperatureResponse{V,J,R,C,O,G}(fields::Vararg{Any,6}) where {V,J,R,C,O,G} =
-        new{V,J,R,C,O,G}(component_fields(C3TemperatureResponse{V,J,R,C,O,G}, fields)...)
+    C3TemperatureResponse{V, J, R, C, O, G}(fields::Vararg{Any, 6}) where {V, J, R, C, O, G} =
+        new{V, J, R, C, O, G}(component_fields(C3TemperatureResponse{V, J, R, C, O, G}, fields)...)
 end
 C3TemperatureResponse(
     vcmax::AbstractTemperatureResponse,
@@ -46,17 +46,17 @@ selected, biochemical-site O₂.
 - `jmax`: μmol electrons m⁻² leaf s⁻¹.
 - `kc`, `ko`, `gamma_star`: Pa.
 """
-Base.@kwdef struct C3Rates{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct C3Rates{FT <: Real} <: AbstractLeafScalar
     vcmax::FT
     jmax::FT
     respiration::FT
     kc::FT
     ko::FT
     gamma_star::FT
-    C3Rates{FT}(fields::Vararg{Any,6}) where {FT<:Real} =
+    C3Rates{FT}(fields::Vararg{Any, 6}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, C3Rates{FT}, fields)...)
 end
-C3Rates(fields::Vararg{Real,6}) =
+C3Rates(fields::Vararg{Real, 6}) =
     C3Rates{scalar_type(C3Rates, fields...)}(fields...)
 
 """
@@ -84,7 +84,8 @@ method: the three-argument call falls back to it.
     )
 end
 
-@inline biochemical_rates(responses, temperature, oxygen) = biochemical_rates(responses, temperature)
+@inline biochemical_rates(responses, temperature, oxygen) =
+    biochemical_rates(responses, temperature)
 
 # Γ* of a rate bundle: temperature-only without oxygen, `compensation_point` with it.
 @inline gamma_star_response(law, temperature, ::Nothing) = temperature_response(law, temperature)
@@ -97,7 +98,7 @@ The C3 rate laws `rates` of a leaf with `factor` times its capacity [dimensionle
 respiration that belongs to them are multiplied, `kc`, `ko` and `gamma_star` stay. It takes the place of a
 [`C3TemperatureResponse`](@ref) in [`C3Photosynthesis`](@ref), for example for the leaves at one depth of a canopy.
 """
-struct ScaledCapacity{R<:AbstractLeafScalar,FT<:Real} <: AbstractLeafScalar
+struct ScaledCapacity{R <: AbstractLeafScalar, FT <: Real} <: AbstractLeafScalar
     rates::R
     factor::FT
 end

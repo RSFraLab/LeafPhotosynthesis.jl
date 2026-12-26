@@ -51,13 +51,14 @@ end
 end
 
 @inline excess_slope(co2, gamma, ::SignedAssimilation) = one(co2)
-@inline excess_slope(co2, gamma, ::NonnegativeAssimilation) = exceeds(co2, gamma) ? one(co2) : zero(co2)
+@inline excess_slope(co2, gamma, ::NonnegativeAssimilation) =
+    exceeds(co2, gamma) ? one(co2) : zero(co2)
 
 @inline function assimilation_and_slope(r, co2, oxygen, electrons, s, limitation, assimilation_sign)
     capacity, derivative = capacity_and_slope(r, co2, oxygen, electrons, s, limitation)
     excess = co2_excess(co2, r.gamma_star, assimilation_sign)
     return capacity * excess - r.respiration,
-        derivative * excess + capacity * excess_slope(co2, r.gamma_star, assimilation_sign)
+    derivative * excess + capacity * excess_slope(co2, r.gamma_star, assimilation_sign)
 end
 
 """
@@ -70,7 +71,9 @@ O₂, and available electron supply.
 At [`MinimumLimitation`](@ref) or [`NonnegativeAssimilation`](@ref) kinks, return
 a consistent one-sided derivative.
 """
-@inline function carbon_assimilation_derivative(r, co2, oxygen, electrons, s, limitation, assimilation_sign)
+@inline function carbon_assimilation_derivative(
+    r, co2, oxygen, electrons, s, limitation, assimilation_sign,
+)
     require_compatible(carbon_assimilation_derivative, r, co2, oxygen, electrons, s, limitation)
     return last(assimilation_and_slope(r, co2, oxygen, electrons, s, limitation, assimilation_sign))
 end

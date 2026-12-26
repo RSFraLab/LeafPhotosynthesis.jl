@@ -27,21 +27,33 @@
                 end
                 # First sampled irradiance below Fo on the 25-unit grid (the continuous crossings
                 # are near 443, 351 and 243).
-                crossing(field) = first(r.incident_par for r in curves[9:end] if getproperty(r, field) < one(FT))
+                crossing(field) =
+                    first(r.incident_par for r in curves[9:end] if getproperty(r, field) < one(FT))
                 @test crossing(:g10_ku_0p5) == FT(450)
                 @test crossing(:g10_ku_2) == FT(375)
                 @test crossing(:g10_ku_10) == FT(250)
-                @test all(getproperty(curves[end], f) < FT(0.6) for f in (:g10_ku_0p5, :g10_ku_2, :g10_ku_10))
+                @test all(getproperty(curves[end], f) < FT(0.6) for f in (
+                    :g10_ku_0p5, :g10_ku_2, :g10_ku_10,
+                ))
             end
 
             @testset "error grid over KU2 and the PSI weight" begin
-                columns = (:rmse_ku_0p5, :rmse_ku_1, :rmse_ku_1p5, :rmse_ku_2, :rmse_ku_3, :rmse_ku_5, :rmse_ku_10)
-                @test keys(grid[1]) == (:psi_weight, :psi_share_of_fo, :apparent_fv_fm, :fv_fm_as_measured, columns...)
+                columns = (
+                    :rmse_ku_0p5, :rmse_ku_1, :rmse_ku_1p5, :rmse_ku_2, :rmse_ku_3, :rmse_ku_5,
+                    :rmse_ku_10,
+                )
+                @test keys(grid[1]) == (
+                    :psi_weight, :psi_share_of_fo, :apparent_fv_fm, :fv_fm_as_measured, columns...,
+                )
                 at(weight) = only(r for r in grid if r.psi_weight == FT(weight))
                 # The benchmark's own cells reproduce its scoreboard.
                 tol = FT === Float32 ? FT(1e-5) : FT(1e-12)
-                @test isapprox(at(2).rmse_ku_2, by_name["pam2000_combined"].lit_fig2_rmse; rtol = tol)
-                @test isapprox(at(0).rmse_ku_2, by_name["pure_psii_combined"].lit_fig2_rmse; rtol = tol)
+                @test isapprox(
+                    at(2).rmse_ku_2, by_name["pam2000_combined"].lit_fig2_rmse; rtol = tol,
+                )
+                @test isapprox(
+                    at(0).rmse_ku_2, by_name["pure_psii_combined"].lit_fig2_rmse; rtol = tol,
+                )
                 @test iszero(at(0).psi_share_of_fo)
                 @test FT(0.38) < at(2).psi_share_of_fo < FT(0.40)
                 @test issorted([r.psi_share_of_fo for r in grid])
@@ -49,7 +61,10 @@
                 # along that valley the error stays within 0.02 from KU2 = 1 to 3 ns^-1.
                 best = map(columns) do column
                     row = argmin(r -> getproperty(r, column), grid)
-                    (; weight = row.psi_weight, rmse = getproperty(row, column), weight_as_measured = row.fv_fm_as_measured)
+                    (;
+                        weight = row.psi_weight, rmse = getproperty(row, column),
+                        weight_as_measured = row.fv_fm_as_measured,
+                    )
                 end
                 @test issorted([b.weight for b in best[1:6]]; rev = true)
                 valley = [b.rmse for b in best[2:5]]
@@ -68,7 +83,10 @@
                 fm_over_fo = (d0 + psii.maximum_photochemical_rate) / d0
                 for r in grid
                     c = r.psi_share_of_fo / (one(FT) - r.psi_share_of_fo)
-                    @test isapprox(r.apparent_fv_fm, (fm_over_fo - one(FT)) / (fm_over_fo + c); rtol = 100 * tol)
+                    @test isapprox(
+                        r.apparent_fv_fm, (fm_over_fo - one(FT)) / (fm_over_fo + c);
+                        rtol = 100 * tol,
+                    )
                 end
                 @test issorted([r.apparent_fv_fm for r in grid]; rev = true)
                 # Only the weights 2.0 and 2.5 of the grid give the 0.80-0.83 that Flexas et al.
@@ -94,13 +112,19 @@
                 psii = case.fl_cyto.psii
                 d0 = psii.fluorescence_rate + psii.constitutive_heat_rate
                 fm_over_fo = (d0 + psii.maximum_photochemical_rate) / d0
-                maximum_yield = psii.maximum_photochemical_rate / (d0 + psii.maximum_photochemical_rate)
-                lake = LakeModelFluorescence(maximum_yield, psii.constitutive_heat_rate / psii.fluorescence_rate,
+                maximum_yield =
+                    psii.maximum_photochemical_rate / (d0 + psii.maximum_photochemical_rate)
+                lake = LakeModelFluorescence(
+                    maximum_yield, psii.constitutive_heat_rate / psii.fluorescence_rate,
                     case.fl_cyto.yield_tolerance)
                 loose = FT === Float32 ? FT(1e-4) : FT(1e-10)
                 for q2 in FT.((0.9, 0.6, 0.3))
-                    inputs = CoupledPhotosystemInputs(FT(100), FT(100), FT(100) * q2 * maximum_yield, FT(50), q2)
-                    separate = flexas_fs_over_fo(case, with_transfer_rate(case, zero(FT)), case.pam_ideal, inputs)
+                    inputs = CoupledPhotosystemInputs(
+                        FT(100), FT(100), FT(100) * q2 * maximum_yield, FT(50), q2,
+                    )
+                    separate = flexas_fs_over_fo(
+                        case, with_transfer_rate(case, zero(FT)), case.pam_ideal, inputs,
+                    )
                     connected = flexas_fs_over_fo(case, case.fl_cyto, case.pam_ideal, inputs)
                     @test isapprox(separate, q2 + (one(FT) - q2) * fm_over_fo; rtol = loose)
                     @test one(FT) < connected < separate
@@ -118,19 +142,28 @@
                 psii = base.fl_ku2.psii
                 d0 = psii.fluorescence_rate + psii.constitutive_heat_rate
                 fo_yield = psii.fluorescence_rate / (d0 + psii.maximum_photochemical_rate)
-                par = collect(x["incident_par_start"]:x["incident_par_step"]:x["incident_par_stop"])[2:end]
+                par =
+                    collect(x["incident_par_start"]:x["incident_par_step"]:x["incident_par_stop"])[2:end]
                 function response(fl, co2)
                     map(par) do q_inc
                         q_abs = x["leaf_absorptance"] * q_inc
                         site = LeafEnvironment(x["temperature_K"], q_abs, co2, x["oxygen_Pa"])
-                        r = fluorescence(fl, fluorescence_inputs(base.photo, site, exact_dual_excitation(base.beta_dark, q_abs)))
+                        r = fluorescence(
+                            fl,
+                            fluorescence_inputs(
+                                base.photo, site, exact_dual_excitation(base.beta_dark, q_abs),
+                            ),
+                        )
                         @test is_valid(r)
                         r
                     end
                 end
                 ratio(results) = [r.psii_fluorescence_yield / fo_yield for r in results]
                 reference = response(base.fl_ku2, x["co2_Pa"])
-                separate, strong = ratio(response(base.fl_puddle, x["co2_Pa"])), ratio(response(base.fl_ku10, x["co2_Pa"]))
+                separate, strong = ratio(response(
+                    base.fl_puddle, x["co2_Pa"],
+                )),
+                ratio(response(base.fl_ku10, x["co2_Pa"]))
                 ku2 = ratio(reference)
                 crossing(values) = par[findfirst(<(one(FT)), values)]
                 @test FT(4.1) < maximum(separate) < FT(4.4) && minimum(separate) > one(FT)
@@ -141,15 +174,19 @@
                 # Whatever the transfer rate, the yield is below Fo exactly when the quenching
                 # rate exceeds K_P2 (1 - Phi_P2) - (K_F2 + K_D2) Phi_P2.
                 for r in reference
-                    threshold = psii.maximum_photochemical_rate * (one(FT) - r.psii_photochemical_yield) -
+                    threshold =
+                        psii.maximum_photochemical_rate * (one(FT) - r.psii_photochemical_yield) -
                         d0 * r.psii_photochemical_yield
                     margin = FT === Float32 ? FT(1e-3) : FT(1e-9)
                     abs(r.psii_quenching_rate - threshold) > margin || continue
-                    @test (r.psii_fluorescence_yield < fo_yield) == (r.psii_quenching_rate > threshold)
+                    @test (r.psii_fluorescence_yield < fo_yield) ==
+                          (r.psii_quenching_rate > threshold)
                 end
                 # A weaker carbon sink (lower chloroplast CO2) lowers the high-light yield
                 # further; a stronger one keeps it above Fo.
-                low, high = ratio(response(base.fl_ku2, FT(10))), ratio(response(base.fl_ku2, FT(40)))
+                low, high = ratio(response(
+                    base.fl_ku2, FT(10),
+                )), ratio(response(base.fl_ku2, FT(40)))
                 @test low[end] < ku2[end] < one(FT) < high[end]
                 @test FT(0.55) < low[end] < FT(0.65) && minimum(high) > one(FT)
             end

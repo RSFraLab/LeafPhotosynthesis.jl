@@ -28,15 +28,15 @@ throwing; [`gas_exchange`](@ref), [`assimilation_sensitivity`](@ref) and
 `mesophyll_co2 > 0` (`Inf` allowed), and finite positive `diffusivity_ratio` and
 `mole_to_micromole`. Outside it they return `NaN` (`EquilibriumInvalidInput`).
 """
-Base.@kwdef struct SeriesDiffusion{FT<:Real} <: AbstractLeafDiffusion
+Base.@kwdef struct SeriesDiffusion{FT <: Real} <: AbstractLeafDiffusion
     boundary_co2::FT
     mesophyll_co2::FT
     diffusivity_ratio::FT
     mole_to_micromole::FT
-    SeriesDiffusion{FT}(fields::Vararg{Any,4}) where {FT<:Real} =
+    SeriesDiffusion{FT}(fields::Vararg{Any, 4}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, SeriesDiffusion{FT}, fields)...)
 end
-SeriesDiffusion(fields::Vararg{Real,4}) =
+SeriesDiffusion(fields::Vararg{Real, 4}) =
     SeriesDiffusion{scalar_type(SeriesDiffusion, fields...)}(fields...)
 
 """
@@ -63,12 +63,12 @@ julia> leaf_surface_vpd(WaterVaporDiffusion(1.0), StomatalState(0.25), 1500.0)
 1200.0
 ```
 """
-Base.@kwdef struct WaterVaporDiffusion{FT<:Real} <: AbstractLeafDiffusion
+Base.@kwdef struct WaterVaporDiffusion{FT <: Real} <: AbstractLeafDiffusion
     boundary_water::FT
-    WaterVaporDiffusion{FT}(fields::Vararg{Any,1}) where {FT<:Real} =
+    WaterVaporDiffusion{FT}(fields::Vararg{Any, 1}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, WaterVaporDiffusion{FT}, fields)...)
 end
-WaterVaporDiffusion(fields::Vararg{Real,1}) =
+WaterVaporDiffusion(fields::Vararg{Real, 1}) =
     WaterVaporDiffusion{scalar_type(WaterVaporDiffusion, fields...)}(fields...)
 
 """
@@ -102,12 +102,12 @@ Hold leaf stomatal H₂O `conductance` [mol H₂O m⁻² leaf s⁻¹] separately
 immutable model parameters. Any value is stored without throwing; entry points treat a
 negative or non-finite conductance as invalid input.
 """
-Base.@kwdef struct StomatalState{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct StomatalState{FT <: Real} <: AbstractLeafScalar
     conductance::FT
-    StomatalState{FT}(fields::Vararg{Any,1}) where {FT<:Real} =
+    StomatalState{FT}(fields::Vararg{Any, 1}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, StomatalState{FT}, fields)...)
 end
-StomatalState(fields::Vararg{Real,1}) =
+StomatalState(fields::Vararg{Real, 1}) =
     StomatalState{scalar_type(StomatalState, fields...)}(fields...)
 
 """
@@ -130,7 +130,7 @@ leaf-surface drivers ``D_s`` and ``h_s`` directly. Only the stomatal target read
 humidity, each law its own driver ([`BallBerry`](@ref) `relative_humidity`, [`Medlyn`](@ref)
 `vpd`); the other may be `NaN`.
 """
-Base.@kwdef struct GasExchangeEnvironment{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct GasExchangeEnvironment{FT <: Real} <: AbstractLeafScalar
     temperature::FT
     absorbed_par::FT
     ambient_co2::FT
@@ -138,10 +138,10 @@ Base.@kwdef struct GasExchangeEnvironment{FT<:Real} <: AbstractLeafScalar
     pressure::FT
     relative_humidity::FT
     vpd::FT
-    GasExchangeEnvironment{FT}(fields::Vararg{Any,7}) where {FT<:Real} =
+    GasExchangeEnvironment{FT}(fields::Vararg{Any, 7}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, GasExchangeEnvironment{FT}, fields)...)
 end
-GasExchangeEnvironment(fields::Vararg{Real,7}) =
+GasExchangeEnvironment(fields::Vararg{Real, 7}) =
     GasExchangeEnvironment{scalar_type(GasExchangeEnvironment, fields...)}(fields...)
 
 # Solve m * (C - gamma) / (C + k) - Rd = g * (Ca - C), where g is μmol m⁻² s⁻¹ Pa⁻¹.
@@ -149,7 +149,8 @@ GasExchangeEnvironment(fields::Vararg{Real,7}) =
 # while dual m = 0 + δm propagates ∂C/∂m = -(C₀ - gamma) / (g * (k + C₀)).
 @inline function diffusion_co2_root(m, k, gamma, respiration, ca, g)
     S = typeof(m + k + gamma + respiration + ca + g)
-    if exact_zero_scalar(m) || (iszero(primal_scalar(m)) && iszero(primal_scalar(k + ca + respiration)))
+    if exact_zero_scalar(m) ||
+       (iszero(primal_scalar(m)) && iszero(primal_scalar(k + ca + respiration)))
         return S(ca + respiration / g)
     end
     b = S(m + g * (k - ca) - respiration)
@@ -197,7 +198,7 @@ the light compensation point) no steady state exists, since respiration would ac
 in the sealed leaf without bound, and every field is `NaN`.
 """
 @inline function gas_exchange(
-    p::AbstractC3Photosynthesis{MinimumLimitation,SignedAssimilation},
+    p::AbstractC3Photosynthesis{MinimumLimitation, SignedAssimilation},
     env::GasExchangeEnvironment,
     state::StomatalState,
     d::SeriesDiffusion,
@@ -214,27 +215,34 @@ in the sealed leaf without bound, and every field is `NaN`.
     # Both roots lie on the same side of gamma_star. Below it, the smaller
     # positive capacity produces the less negative pre-respiration assimilation.
     above_compensation = is_at_most(zero(g), g * (env.ambient_co2 - r.gamma_star) + r.respiration)
-    co2 = above_compensation ? primal_max(rubisco_co2, light_co2) : primal_min(rubisco_co2, light_co2)
+    co2 =
+        above_compensation ? primal_max(rubisco_co2, light_co2) : primal_min(rubisco_co2, light_co2)
     valid_co2, transport, extras = electron_state(p, r, supply, co2)
     carbon = carbon_assimilation(
         r, co2, env.oxygen, electrons, p.stoichiometry, p.limitation, p.assimilation_sign,
     )
     pressure_flux = carbon.net_assimilation * env.pressure / d.mole_to_micromole
-    valid = valid_co2 && isfinite(co2) && valid_excitation(excitation, env.absorbed_par) &&
+    valid =
+        valid_co2 && isfinite(co2) && valid_excitation(excitation, env.absorbed_par) &&
         valid_diffusion(d) && valid_exchange_inputs(env, state, g) && valid_biochemistry(p, r)
-    return checked_result(valid, exchange_result(
-        carbon, transport, extras,
-        env.ambient_co2 - pressure_flux / d.boundary_co2,
-        co2 + pressure_flux / d.mesophyll_co2,
-        co2,
-        conductance,
-        g * (env.ambient_co2 - co2) - carbon.net_assimilation,
-    ))
+    return checked_result(
+        valid,
+        exchange_result(
+            carbon, transport, extras,
+            env.ambient_co2 - pressure_flux / d.boundary_co2,
+            co2 + pressure_flux / d.mesophyll_co2,
+            co2,
+            conductance,
+            g * (env.ambient_co2 - co2) - carbon.net_assimilation,
+        ),
+    )
 end
 
 # The fields of a gas-exchange result, shared by `gas_exchange` and the `exchange` of an
 # `EquilibriumSolution`.
-@inline exchange_result(carbon, transport, extras, surface, intercellular, co2, conductance, residual) =
+@inline exchange_result(
+    carbon, transport, extras, surface, intercellular, co2, conductance, residual,
+) =
     (; carbon..., electron_transport = transport, extras..., surface_co2 = surface,
         intercellular_co2 = intercellular, biochemical_co2 = co2, conductance,
         diffusion_residual = residual)
@@ -243,7 +251,8 @@ end
 # positive finite total pressure [Pa], finite nonnegative stomatal conductance
 # [mol H₂O m⁻² s⁻¹] and CO₂ supply conductance `g` [μmol CO₂ m⁻² s⁻¹ Pa⁻¹]; the diffusion
 # parameters are checked by `valid_diffusion`.
-@inline valid_site(env::GasExchangeEnvironment) = valid_site(env.temperature, env.ambient_co2, env.oxygen)
+@inline valid_site(env::GasExchangeEnvironment) =
+    valid_site(env.temperature, env.ambient_co2, env.oxygen)
 
 @inline valid_exchange_inputs(env, state, g) =
     valid_site(env) && is_positive(env.pressure) && is_nonnegative(state.conductance) &&
@@ -299,7 +308,8 @@ julia> leaf_surface_vpd(WaterVaporDiffusion(1.5), StomatalState(0.5), 2000.0)
 """
 @inline function leaf_surface_vpd(water::WaterVaporDiffusion, state::StomatalState, leaf_to_air_vpd)
     require_compatible(leaf_surface_vpd, water, state, leaf_to_air_vpd)
-    valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+    valid =
+        is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
         is_finite(leaf_to_air_vpd)
     return checked_result(valid, leaf_to_air_vpd / (1 + state.conductance / water.boundary_water))
 end
@@ -343,7 +353,8 @@ julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.0), StomatalState(1.
     water::WaterVaporDiffusion, state::StomatalState, relative_humidity,
 )
     require_compatible(leaf_surface_relative_humidity, water, state, relative_humidity)
-    valid = is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+    valid =
+        is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
         is_fraction(relative_humidity)
     ratio = state.conductance / water.boundary_water
     return checked_result(valid, (relative_humidity + ratio) / (1 + ratio))

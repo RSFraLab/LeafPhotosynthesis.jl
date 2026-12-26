@@ -23,11 +23,15 @@ function measure_batch(leaf, pattern, n, timing)
     warm_input, warm_output = copy(pattern), Vector{output_type}(undef, length(pattern))
     broadcast!(photosynthesize, warm_output, Ref(leaf), warm_input)
     threaded_leaf!(warm_output, leaf, warm_input)
-    serial = minimum([@elapsed broadcast!(photosynthesize, output, Ref(leaf), input)
-        for _ in 1:timing["cpu_samples"]])
+    serial = minimum([
+        @elapsed broadcast!(photosynthesize, output, Ref(leaf), input)
+        for _ in 1:timing["cpu_samples"]
+    ])
     threaded = minimum([@elapsed threaded_leaf!(output, leaf, input)
-        for _ in 1:timing["cpu_samples"]])
-    indices = unique(round.(Int, range(firstindex(input), lastindex(input); length = timing["check_samples"])))
+             for _ in 1:timing["cpu_samples"]])
+    indices = unique(round.(
+        Int, range(firstindex(input), lastindex(input); length = timing["check_samples"]),
+    ))
     expected = output[indices]
     device_input = CuArray{eltype(input)}(undef, n)
     device_output = CuArray{output_type}(undef, n)
@@ -38,8 +42,10 @@ function measure_batch(leaf, pattern, n, timing)
     # Warm-up excludes compilation from event timing.
     broadcast!(photosynthesize, device_output, Ref(leaf), device_input)
     CUDA.synchronize()
-    gpu = minimum([CUDA.@elapsed broadcast!(photosynthesize, device_output, Ref(leaf), device_input)
-        for _ in 1:timing["gpu_samples"]])
+    gpu = minimum([
+        CUDA.@elapsed broadcast!(photosynthesize, device_output, Ref(leaf), device_input)
+        for _ in 1:timing["gpu_samples"]
+    ])
     download = @elapsed begin
         copyto!(output, device_output)
         CUDA.synchronize()
@@ -64,19 +70,29 @@ function main(output_path)
     CUDA.allowscalar(false)
     settings = TOML.parsefile(joinpath(@__DIR__, "workload.toml"))
     w = settings["workload"]
-    full = round(Int, w["latitudes"] * w["longitudes"] * w["land_fraction"] * w["leaves_per_column"])
+    full = round(
+        Int, w["latitudes"] * w["longitudes"] * w["land_fraction"] * w["leaves_per_column"],
+    )
     sizes = [w["smaller_batches"]; full]
-    println("GPU: ", CUDA.name(CUDA.device()), "; Julia ", VERSION, "; CPU threads: ", Threads.nthreads())
+    println(
+        "GPU: ", CUDA.name(CUDA.device()), "; Julia ", VERSION, "; CPU threads: ",
+        Threads.nthreads(),
+    )
     mkpath(dirname(abspath(output_path)))
     open(output_path, "w") do io
         header_written = false
         for FT in (Float32, Float64)
-            p = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "examples", "parameters", "bonan_11_1.toml"))
+            p = read_bonan_parameters(
+                FT, joinpath(@__DIR__, "..", "examples", "parameters", "bonan_11_1.toml"),
+            )
             leaf = bonan_leaf(FT, p)
             curves = bonan_curves(FT, p)
             rows = vcat((curves[key] for key in ("light", "co2", "temperature"))...)
-            pattern = [bonan_environment(FT, p; incident_par = row.incident_par,
-                internal_co2 = row.internal_co2, temperature_celsius = row.temperature_celsius) for row in rows]
+            pattern = [
+                bonan_environment(FT, p; incident_par = row.incident_par,
+                    internal_co2 = row.internal_co2,
+                    temperature_celsius = row.temperature_celsius) for row in rows
+            ]
             for n in sizes
                 result = measure_batch(leaf, pattern, n, settings["timing"])
                 if !header_written

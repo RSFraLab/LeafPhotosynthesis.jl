@@ -15,7 +15,8 @@ function lake_oracle(model, open_fraction, npq)
         constitutive_heat_yield = kd / total, regulated_heat_yield = kn / total)
 end
 
-lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluorescence(model, inputs))
+lake_allocations(model, inputs) =
+    (fluorescence(model, inputs); @allocated fluorescence(model, inputs))
 
 @testset "Lake-model PSII fluorescence (Gu et al. 2019)" begin
     for FT in (Float32, Float64)
@@ -31,10 +32,13 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                 for q in FT.((0, 0.05, 0.36, 0.79, 1)), npq in FT.((0, 0.22, 1.77, 12))
                     y = @inferred lake_model_yields(model, q, npq)
                     o = lake_oracle(model, q, npq)
-                    @test y isa NamedTuple{(:photochemical_yield, :fluorescence_yield,
-                        :constitutive_heat_yield, :regulated_heat_yield),NTuple{4,FT}}
+                    @test y isa NamedTuple{
+                        (:photochemical_yield, :fluorescence_yield,
+                            :constitutive_heat_yield, :regulated_heat_yield), NTuple{4, FT}}
                     for field in keys(o)
-                        @test isapprox(getproperty(y, field), FT(getproperty(o, field)); rtol, atol = eps(FT))
+                        @test isapprox(
+                            getproperty(y, field), FT(getproperty(o, field)); rtol, atol = eps(FT),
+                        )
                     end
                     @test isapprox(sum(values(y)), one(FT); rtol = 4 * eps(FT))
                 end
@@ -65,18 +69,29 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                     @test isapprox(r.npq, npq; rtol = loose, atol = loose)
                     @test r.psii_open_fraction === q
                     @test isapprox(r.fluorescence_yield, FT(o.fluorescence_yield); rtol = loose)
-                    @test isapprox(r.constitutive_heat_yield, FT(o.constitutive_heat_yield); rtol = loose)
-                    @test isapprox(r.regulated_heat_yield, FT(o.regulated_heat_yield); rtol = loose, atol = loose)
-                    @test isapprox(r.photon_flux, excitation * r.fluorescence_yield; rtol = 4 * eps(FT))
-                    @test isapprox(r.photochemical_yield + r.fluorescence_yield +
-                        r.constitutive_heat_yield + r.regulated_heat_yield, one(FT); rtol = 8 * eps(FT))
+                    @test isapprox(
+                        r.constitutive_heat_yield, FT(o.constitutive_heat_yield); rtol = loose,
+                    )
+                    @test isapprox(
+                        r.regulated_heat_yield, FT(o.regulated_heat_yield); rtol = loose,
+                        atol = loose,
+                    )
+                    @test isapprox(
+                        r.photon_flux, excitation * r.fluorescence_yield; rtol = 4 * eps(FT),
+                    )
+                    @test isapprox(
+                        r.photochemical_yield + r.fluorescence_yield +
+                        r.constitutive_heat_yield + r.regulated_heat_yield, one(FT);
+                        rtol = 8 * eps(FT))
                     # Gu et al. (2019), Eq. 20: energy balance of PSII in terms of the emitted flux.
                     @test isapprox(flow,
                         excitation - (one(FT) + r.npq) * (one(FT) + FT(19)) * r.photon_flux;
                         rtol = loose, atol = 8 * eps(FT) * excitation)
                     # Eq. 21: the electron flow follows from the emitted flux and qL alone, for
                     # any escape probability and PSII share of the observed flux.
-                    for (escape, share) in ((one(FT), one(FT)), (FT(0.8), one(FT)), (FT(0.4), FT(0.75)))
+                    for (escape, share) in (
+                        (one(FT), one(FT)), (FT(0.8), one(FT)), (FT(0.4), FT(0.75)),
+                    )
                         observed = r.photon_flux * escape / share
                         back = @inferred electron_flow_from_fluorescence(
                             model, ObservedFluorescenceInputs(observed, escape, share, q))
@@ -103,9 +118,13 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                 phi = lake_model_yields(extreme, FT(0.5), one(FT)).photochemical_yield
                 r = fluorescence(extreme, PSIIOpenFractionInputs(one(FT), phi, FT(0.5)))
                 @test r.status == FluorescenceLit
-                @test isapprox(r.photochemical_yield + r.fluorescence_yield +
+                @test isapprox(
+                    r.photochemical_yield + r.fluorescence_yield +
                     r.constitutive_heat_yield + r.regulated_heat_yield, one(FT); rtol = 8 * eps(FT))
-                @test isapprox(sum(values(lake_model_yields(extreme, FT(0.5), one(FT)))), one(FT); rtol = 8 * eps(FT))
+                @test isapprox(
+                    sum(values(lake_model_yields(extreme, FT(0.5), one(FT)))), one(FT);
+                    rtol = 8 * eps(FT),
+                )
                 @test iszero(electron_flow_from_fluorescence(extreme,
                     ObservedFluorescenceInputs(zero(FT), one(FT), one(FT), FT(0.5))))
                 @test iszero(electron_flow_from_fluorescence(model,
@@ -135,7 +154,8 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                     PSIIOpenFractionInputs(zero(FT), FT(10), FT(0.5)),
                 )
                     r = fluorescence(model, bad)
-                    @test r.status == FluorescenceInvalidInput && !is_valid(r) && isnan(r.photon_flux)
+                    @test r.status == FluorescenceInvalidInput && !is_valid(r) &&
+                          isnan(r.photon_flux)
                 end
                 # More electron flow than the open centers allow without quenching, closed
                 # centers, and no electron flow in the light (NPQ undetermined or unbounded).
@@ -151,10 +171,15 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                 end
                 # Roundoff above the unquenched yield is tolerated and flagged; NPQ is zero there.
                 tolerant = LakeModelFluorescence(FT(0.83), FT(19), FT(1e-4))
-                edge = fluorescence(tolerant, PSIIOpenFractionInputs(FT(100), FT(100) * (limit + FT(5e-5)), FT(0.5)))
+                edge = fluorescence(
+                    tolerant,
+                    PSIIOpenFractionInputs(FT(100), FT(100) * (limit + FT(5e-5)), FT(0.5)),
+                )
                 @test edge.status == FluorescenceLit && edge.boundary_roundoff && iszero(edge.npq)
-                @test isapprox(edge.photochemical_yield + edge.fluorescence_yield +
-                    edge.constitutive_heat_yield + edge.regulated_heat_yield, one(FT); rtol = 8 * eps(FT))
+                @test isapprox(
+                    edge.photochemical_yield + edge.fluorescence_yield +
+                    edge.constitutive_heat_yield + edge.regulated_heat_yield, one(FT);
+                    rtol = 8 * eps(FT))
                 @test isnan(electron_flow_from_fluorescence(model,
                     ObservedFluorescenceInputs(FT(1), zero(FT), one(FT), FT(0.5))))
                 @test isnan(electron_flow_from_fluorescence(model,
@@ -174,16 +199,22 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                 @test_throws ArgumentError LakeModelFluorescence(FT(0.83), FT(19), FT(-1e-6))
                 @test_throws MethodError LakeModelFluorescence(1, 19, 0)
                 Other = FT === Float32 ? Float64 : Float32
-                @test_throws MethodError fluorescence(model, PSIIOpenFractionInputs(Other(100), Other(10), Other(0.5)))
+                @test_throws MethodError fluorescence(
+                    model, PSIIOpenFractionInputs(Other(100), Other(10), Other(0.5)),
+                )
                 @test_throws MethodError lake_model_yields(model, Other(0.5), Other(0))
                 @test_throws MethodError electron_flow_from_fluorescence(model,
                     ObservedFluorescenceInputs(Other(1), Other(0.8), Other(1), Other(0.5)))
                 @test PSIIOpenFractionInputs(PSIIFluxInputs(FT(100), FT(10)), FT(0.5)) ===
-                    PSIIOpenFractionInputs(FT(100), FT(10), FT(0.5))
+                      PSIIOpenFractionInputs(FT(100), FT(10), FT(0.5))
             end
 
             @testset "batches" begin
-                inputs = [PSIIOpenFractionInputs(FT(q2), FT(0.3) * FT(q2), FT(0.6)) for q2 in (0, 50, 400, 900)]
+                inputs = [
+                    PSIIOpenFractionInputs(
+                        FT(q2), FT(0.3) * FT(q2), FT(0.6),
+                    ) for q2 in (0, 50, 400, 900)
+                ]
                 results = fluorescence.(model, inputs)
                 @test eltype(results) === LakeModelResult{FT}
                 @test results[1].status == FluorescenceDark
@@ -207,24 +238,34 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
                 psii = case.fl_cyto.psii
                 transfer = FT === Float32 ? FT(1e5) : FT(1e9)
                 lake_limit = CytochromeFluorescence(;
-                    psii = PSIIRateParameters(psii.fluorescence_rate, psii.constitutive_heat_rate,
-                        psii.maximum_photochemical_rate, transfer, psii.sustained_quenching_rate),
+                    psii = PSIIRateParameters(psii.fluorescence_rate,
+                        psii.constitutive_heat_rate,
+                        psii.maximum_photochemical_rate, transfer, psii.sustained_quenching_rate,
+                    ),
                     psi = case.fl_cyto.psi,
                     yield_tolerance = case.fl_cyto.yield_tolerance,
                 )
                 lake = LakeModelFluorescence(psii_maximum_photochemical_yield(case.fl_cyto),
-                    psii.constitutive_heat_rate / psii.fluorescence_rate, case.fl_cyto.yield_tolerance)
+                    psii.constitutive_heat_rate / psii.fluorescence_rate,
+                    case.fl_cyto.yield_tolerance)
                 x = case.settings["experiment"]
                 tol = FT === Float32 ? FT(2e-3) : FT(1e-7)
                 for ppfd in FT.((50, 400, 1200)), co2 in FT.((8, 25))
                     q_abs = x["leaf_absorptance"] * ppfd
                     site = LeafEnvironment(x["temperature_K"], q_abs, co2, x["ambient_oxygen_Pa"])
-                    inputs = fluorescence_inputs(case.cyto_photo, site, exact_dual_excitation(case.beta_dark, q_abs))
+                    inputs = fluorescence_inputs(
+                        case.cyto_photo, site, exact_dual_excitation(case.beta_dark, q_abs),
+                    )
                     connected = fluorescence(lake_limit, inputs)
                     r = @inferred fluorescence(lake, inputs)
                     @test is_valid(connected) && is_valid(r)
-                    @test isapprox(r.fluorescence_yield, connected.psii_fluorescence_yield; rtol = tol)
-                    @test isapprox(r.regulated_heat_yield, connected.psii_regulated_heat_yield; rtol = tol, atol = tol)
+                    @test isapprox(
+                        r.fluorescence_yield, connected.psii_fluorescence_yield; rtol = tol,
+                    )
+                    @test isapprox(
+                        r.regulated_heat_yield, connected.psii_regulated_heat_yield; rtol = tol,
+                        atol = tol,
+                    )
                     @test isapprox(r.npq, connected.npq; rtol = tol, atol = tol)
                     @test isapprox(r.photon_flux, connected.psii_photon_flux; rtol = tol)
                     @test r.psii_open_fraction == connected.psii_open_fraction
@@ -238,7 +279,10 @@ lake_allocations(model, inputs) = (fluorescence(model, inputs); @allocated fluor
         # so d ln Phi_F / d ln qL = -1, and d ln J / d ln qL = 1 in Eq. 21: a relative error in
         # qL passes undamped. At fixed NPQ instead (Eq. 14), d ln Phi_F / d ln qL = -Phi_PSII.
         model = LakeModelFluorescence(0.83, 19.0, eps())
-        yield_at(q) = fluorescence(model, PSIIOpenFractionInputs(oftype(q, 400.0), oftype(q, 120.0), q)).fluorescence_yield
+        yield_at(q) =
+            fluorescence(
+                model, PSIIOpenFractionInputs(oftype(q, 400.0), oftype(q, 120.0), q),
+            ).fluorescence_yield
         q = 0.45
         @test isapprox(ForwardDiff.derivative(yield_at, q), -yield_at(q) / q; rtol = 1e-12)
         flow_at(q) = electron_flow_from_fluorescence(model,

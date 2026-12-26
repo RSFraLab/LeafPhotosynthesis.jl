@@ -34,8 +34,12 @@ function core_environment(::Type{FT}, p, settings) where {FT}
         pressure = c["pressure"], relative_humidity = x["relative_humidity"], vpd = x["vpd"])
 end
 
-function core_solver(::Type{FT}, settings; method = SafeguardedNewton(;
-    bisection_interval = Int(settings["solver"]["bisection_interval"]))) where {FT}
+function core_solver(
+    ::Type{FT},
+    settings;
+    method = SafeguardedNewton(;
+        bisection_interval = Int(settings["solver"]["bisection_interval"])),
+) where {FT}
     key = FT === Float32 ? "solver_float32" : "solver_float64"
     s = settings[key]
     return EquilibriumSolver(; method, co2_atol = s["co2_atol"], co2_rtol = s["co2_rtol"],

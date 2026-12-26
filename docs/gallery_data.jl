@@ -20,15 +20,22 @@ include(joinpath(EXAMPLES, "johnson_berry_2021.jl"))
 include(joinpath(EXAMPLES, "flexas_2002.jl"))
 include(joinpath(EXAMPLES, "gu_2019.jl"))
 
-const SOURCES = ("one_leaf", "bonan_11_1", "core_exchange", "stomatal_response", "biochemical_turnover",
-    "oxygen_response", "fluorescence", "cytochrome_stress", "johnson_berry_2021", "flexas_2002", "gu_2019")
+const SOURCES = (
+    "one_leaf", "bonan_11_1", "core_exchange", "stomatal_response", "biochemical_turnover",
+    "oxygen_response", "fluorescence", "cytochrome_stress", "johnson_berry_2021", "flexas_2002",
+    "gu_2019")
 
 # Tiny serializer for this documentation's strings, finite numbers, and tables.
 # No JSON/plotting dependency is added to the physiology package.
 function json(value::AbstractString)
-    escaped = replace(value, r"[\\\"\x00-\x1f]" => s ->
-        s == "\\" ? "\\\\" : s == "\"" ? "\\\"" :
-        "\\u" * string(Int(first(s)); base = 16, pad = 4))
+    escaped = replace(
+        value,
+        r"[\\\"\x00-\x1f]" =>
+            s ->
+                s == "\\" ? "\\\\" :
+                s == "\"" ? "\\\"" :
+                "\\u" * string(Int(first(s)); base = 16, pad = 4),
+    )
     return "\"" * escaped * "\""
 end
 json(value::Real) = isfinite(value) ? string(Float64(value)) : error("Nonfinite plot data")
@@ -36,7 +43,8 @@ json(value::Bool) = value ? "true" : "false"
 json(::Nothing) = "null" # Explicit absent dark yields, not arbitrary nonfinite values.
 json(value::AbstractVector) = "[" * join(json.(value), ",") * "]"
 json(value::NamedTuple) = json(Dict(string(k) => v for (k, v) in pairs(value)))
-json(value::AbstractDict) = "{" * join((json(k) * ":" * json(value[k]) for k in sort!(collect(keys(value)))), ",") * "}"
+json(value::AbstractDict) =
+    "{" * join((json(k) * ":" * json(value[k]) for k in sort!(collect(keys(value)))), ",") * "}"
 
 """
     write_gallery_data(dir) -> (; data, flexas)
@@ -46,7 +54,7 @@ Return the payloads (Julia values) for [`check_gallery_data`](@ref).
 """
 function write_gallery_data(dir)
     parameter_dir = joinpath(EXAMPLES, "parameters")
-    data = Dict{String,Any}()
+    data = Dict{String, Any}()
     for FT in (Float32, Float64)
         biochemistry = read_bonan_parameters(FT, joinpath(parameter_dir, "bonan_11_1.toml"))
         settings = read_bonan_parameters(FT, joinpath(parameter_dir, "core_exchange.toml"))
@@ -65,17 +73,23 @@ function write_gallery_data(dir)
         equilibrium = (; conductance = result.exchange.stomatal_conductance,
             net_assimilation = result.exchange.exchange.net_assimilation,
             net_oxygen = result.oxygen.net_release, transpiration = result.water.transpiration,
-            dA_dgs = result.carbon.dnet_assimilation_dgs, dE_dgs = result.water.dtranspiration_dgs,
+            dA_dgs = result.carbon.dnet_assimilation_dgs,
+            dE_dgs = result.water.dtranspiration_dgs,
             iterations = result.exchange.iterations, converged = is_valid(result.exchange))
-        data[string(FT)] = (; curves, stomata, turnover, turnover_settings, oxygen_response = oxygen_response_rows,
-            fluorescence = fluorescence_rows, cytochrome_stress, johnson_berry, flexas_2002, gu_2019, equilibrium, biochemistry, settings)
-        tables = Dict{String,Any}(name => rows for (name, rows) in curves)
+        data[string(FT)] = (;
+            curves, stomata, turnover, turnover_settings,
+            oxygen_response = oxygen_response_rows,
+            fluorescence = fluorescence_rows, cytochrome_stress, johnson_berry, flexas_2002,
+            gu_2019, equilibrium, biochemistry, settings)
+        tables = Dict{String, Any}(name => rows for (name, rows) in curves)
         tables["stomata"] = stomata
         tables["equilibrium"] = [equilibrium]
         tables["turnover"] = turnover
         tables["oxygen_response"] = oxygen_response_rows
         tables["fluorescence"] = fluorescence_rows
-        merge!(tables, Dict(cytochrome_stress), Dict(johnson_berry), Dict(flexas_2002), Dict(gu_2019))
+        merge!(
+            tables, Dict(cytochrome_stress), Dict(johnson_berry), Dict(flexas_2002), Dict(gu_2019),
+        )
         write_tables(joinpath(dir, "data", string(FT)), tables)
     end
     sources = Dict(name => read(joinpath(EXAMPLES, name * ".jl"), String) for name in SOURCES)
@@ -85,12 +99,12 @@ function write_gallery_data(dir)
         "window.leafExamples = ", json(payload), ";\n")
     flexas_data = Dict(
         precision => (;
-            tables = data[precision].flexas_2002,
-            parameters = read_bonan_parameters(
-                precision == "Float32" ? Float32 : Float64,
-                joinpath(parameter_dir, "flexas_2002.toml"),
-            ),
-        ) for precision in ("Float32", "Float64")
+        tables = data[precision].flexas_2002,
+        parameters = read_bonan_parameters(
+            precision == "Float32" ? Float32 : Float64,
+            joinpath(parameter_dir, "flexas_2002.toml"),
+        ),
+    ) for precision in ("Float32", "Float64")
     )
     flexas_sources = Dict(
         "flexas_2002" => sources["flexas_2002"],
@@ -107,7 +121,7 @@ end
 # Every key of a nested payload (dictionaries and named tuples, including table columns).
 payload_keys!(keys, x) = keys
 payload_keys!(keys, x::AbstractVector) = (foreach(v -> payload_keys!(keys, v), x); keys)
-function payload_keys!(keys, x::Union{AbstractDict,NamedTuple})
+function payload_keys!(keys, x::Union{AbstractDict, NamedTuple})
     for (k, v) in pairs(x)
         push!(keys, string(k))
         payload_keys!(keys, v)
@@ -116,10 +130,10 @@ function payload_keys!(keys, x::Union{AbstractDict,NamedTuple})
 end
 
 # Tables are vectors of named tuples; `nothing` marks an undefined dark-leaf ratio.
-table_entries(x, path = "") = Pair{String,Any}[]
-table_entries(x::AbstractVector{<:NamedTuple}, path = "") = Pair{String,Any}[path => x]
-function table_entries(x::Union{AbstractDict,NamedTuple}, path = "")
-    out = Pair{String,Any}[]
+table_entries(x, path = "") = Pair{String, Any}[]
+table_entries(x::AbstractVector{<:NamedTuple}, path = "") = Pair{String, Any}[path => x]
+function table_entries(x::Union{AbstractDict, NamedTuple}, path = "")
+    out = Pair{String, Any}[]
     for (k, v) in pairs(x)
         append!(out, table_entries(v, string(path, "/", k)))
     end
@@ -146,7 +160,7 @@ function check_gallery_data(payloads, dir, script_dir, page_dir)
         payload_keys!(keys, payloads.flexas)
         gallery_js = read(joinpath(script_dir, "gallery.js"), String)
         scripts = Dict(f => strip_js_comments(read(joinpath(script_dir, f), String))
-            for f in ("gallery.js", "flexas_2002.js", "loader.js"))
+             for f in ("gallery.js", "flexas_2002.js", "loader.js"))
         @testset "data keys referenced by the scripts" begin
             for js in values(scripts)
                 words = Set(m.match for m in eachmatch(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", js))
@@ -154,7 +168,11 @@ function check_gallery_data(payloads, dir, script_dir, page_dir)
             end
         end
         csv_names = Set{String}()
-        for js in values(scripts), m in eachmatch(r"(?:csv\(|file:\s*|csvFile:\s*)\"([a-z0-9_]+)\"", js)
+        for js in values(scripts),
+            m in eachmatch(
+                r"(?:csv\(|file:\s*|csvFile:\s*)\"([a-z0-9_]+)\"", js,
+            )
+
             push!(csv_names, m.captures[1])
         end
         foreach(id -> push!(csv_names, id), ("light", "co2", "temperature")) # csv(spec.id)
@@ -164,10 +182,18 @@ function check_gallery_data(payloads, dir, script_dir, page_dir)
             end
         end
         # Figure ids of the gallery; "paper" is the id of the background plugin.
-        figure_ids = setdiff(Set(m.captures[1] for m in eachmatch(r"\bid:\s*\"([a-z0-9-]+)\"", gallery_js)), ["paper"])
+        figure_ids = setdiff(
+            Set(m.captures[1] for m in eachmatch(r"\bid:\s*\"([a-z0-9-]+)\"", gallery_js)),
+            ["paper"],
+        )
         # The per-conductance Gu et al. (2019) and detector figures pass their id to one shared
         # specification.
-        union!(figure_ids, m.captures[1] for m in eachmatch(r"(?:guFlexasFigure|fxDetectorFigure)\(\"([a-z0-9-]+)\"", gallery_js))
+        union!(
+            figure_ids,
+            m.captures[1] for m in eachmatch(
+                r"(?:guFlexasFigure|fxDetectorFigure)\(\"([a-z0-9-]+)\"", gallery_js,
+            )
+        )
         @testset "figures embedded in pages" begin
             @test length(figure_ids) == 36
             for page in filter(endswith(".md"), readdir(page_dir))
@@ -203,7 +229,8 @@ function check_values(d, FT)
         @test fl[1].dark && fl[1].regulated_photons == 0 && fl[1].regulated_yield === nothing
 
         cs = d.cytochrome_stress
-        light, drought, cap = cs["cytochrome_light"], cs["cytochrome_drought"], cs["cytochrome_capacity"]
+        light, drought, cap =
+            cs["cytochrome_light"], cs["cytochrome_drought"], cs["cytochrome_capacity"]
         @test light[1].dark && light[1].jb_total_photons == 0 && light[1].jb_psii_yield === nothing
         @test drought[1].high_jb_psii_yield < drought[end].high_jb_psii_yield       # drought sign
         @test drought[1].high_vdt_cotton_yield > drought[end].high_vdt_cotton_yield
@@ -218,17 +245,19 @@ function check_values(d, FT)
         @test c12[high].cap_05x_yield < c12[high].cap_25x_yield
         @test pam[low].pam_apparent_photochemical_yield < pam[low].true_psii_photochemical_yield
         @test pam[low].pam_closed_lake_1_minus_ql < pam[low].ideal_closed_lake_1_minus_ql
-        @test abs(pam[low].pam_closed_puddle_1_minus_qp - pam[low].ideal_closed_puddle_1_minus_qp) < 1e-5
+        @test abs(pam[low].pam_closed_puddle_1_minus_qp - pam[low].ideal_closed_puddle_1_minus_qp) <
+              1e-5
 
         fx = d.flexas_2002
         fig2, emp, inset, ctrl, dig = fx["flexas_mechanistic_fig2"], fx["flexas_empirical_fig2"],
-            fx["flexas_inset_conductance"], fx["flexas_controls"], fx["flexas_digitized_fig2"]
+        fx["flexas_inset_conductance"], fx["flexas_controls"], fx["flexas_digitized_fig2"]
         @test length(dig) == 55
         @test count(r -> r.observed_flexas !== nothing, inset) == 6
         @test fig2[1].g150_fs_over_fo == 1
         @test maximum(r.g150_fs_over_fo for r in fig2) > maximum(r.g10_fs_over_fo for r in fig2)
         @test fig2[end].g10_fs_over_fo < 1
-        @test abs(maximum(r.cotton_g150 for r in emp[2:end]) - maximum(r.cotton_g10 for r in emp[2:end])) < 0.02
+        @test abs(maximum(r.cotton_g150 for r in emp[2:end]) -
+                  maximum(r.cotton_g10 for r in emp[2:end])) < 0.02
         @test emp[end].cotton_g10 > emp[end].cotton_g150
         @test inset[1].pam2000_combined < inset[end].pam2000_combined
         @test inset[1].empirical_cotton > inset[end].empirical_cotton
@@ -242,7 +271,7 @@ function check_values(d, FT)
         detector = Dict(r.formulation => r for r in fx["flexas_detector_summary"])
         @test detector["cytochrome"].detector_rmse < detector["cytochrome"].psii_only_rmse
         @test all((r.g10_ku_2 < 1) == (connectivity[i].g10_ku_2 < 1)
-            for (i, r) in enumerate(fx["flexas_connectivity_detector_fig2"]))
+                  for (i, r) in enumerate(fx["flexas_connectivity_detector_fig2"]))
         @test length(fx["flexas_conductance_summary"]) == 6
 
         gu = d.gu_2019
@@ -250,9 +279,11 @@ function check_values(d, FT)
         @test length(gu["gu_flexas_fig2"]) == 49
         rmse = Dict(r.formulation => r.lit_fig2_rmse for r in gu["gu_flexas_summary"])
         @test rmse["johnson_berry_pam2000"] < rmse["lake_model_open_fraction"] <
-            rmse["lake_measured_open_fraction"]
+              rmse["lake_measured_open_fraction"]
         @test length(gu["gu_flexas_inset"]) == 6
-        @test all(r -> r.fluorescence_yield < r.paper_fluorescence_yield, gu["gu_vitis_light_response"])
+        @test all(
+            r -> r.fluorescence_yield < r.paper_fluorescence_yield, gu["gu_vitis_light_response"],
+        )
         @test abs(gu["gu_sif_assimilation"][end].gpp_rsb_100 - 17.47) < 0.1
     end
 end

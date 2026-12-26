@@ -5,7 +5,7 @@ function compare_excitation_diagnostics(actual, expected, ::Type{FT}, rtol, atol
     if actual isa AbstractFloat
         @test actual isa FT
         @test isnan(actual) ? isnan(expected) : isapprox(actual, expected; rtol, atol)
-    elseif actual isa Union{Integer,Enum} || isnothing(actual)
+    elseif actual isa Union{Integer, Enum} || isnothing(actual)
         @test isequal(actual, expected)
     else
         for field in fieldnames(typeof(actual))
@@ -93,8 +93,8 @@ function check_excitation_batches(to_device, synchronize)
         disabled=LeafModel(; photosynthesis = p)
         @test all(
             Array(
-                ((site, input)->isnothing(oxygen_exchange(disabled, site, input))).(ds, dx),
-            ),
+            ((site, input)->isnothing(oxygen_exchange(disabled, site, input))).(ds, dx),
+        ),
         )
         expected=gas_exchange.(
             Ref(case.leaf),
@@ -111,12 +111,12 @@ function check_excitation_batches(to_device, synchronize)
         for (a, b) in zip(
             Array(
                 leaf_tendencies.(
-                    Ref(case.leaf),
-                    df,
-                    Ref(case.state),
-                    Ref(case.diffusion),
-                    dx,
-                ),
+                Ref(case.leaf),
+                df,
+                Ref(case.state),
+                Ref(case.diffusion),
+                dx,
+            ),
             ),
             leaf_tendencies.(
                 Ref(case.leaf),
@@ -202,10 +202,10 @@ function check_excitation_batches(to_device, synchronize)
         @test isequal(
             Array(
                 photosynthesize.(
-                    Ref(case.leaf),
-                    to_device(sites[order]),
-                    to_device(inputs[order]),
-                ),
+                Ref(case.leaf),
+                to_device(sites[order]),
+                to_device(inputs[order]),
+            ),
             ),
             Array(photosynthesize.(Ref(case.leaf), ds, dx))[order],
         )
@@ -223,7 +223,8 @@ function check_excitation_batches(to_device, synchronize)
         @test !LeafPhotosynthesis.same_precision(case.leaf, first(sites), first(mismatch))
         @test_throws MethodError photosynthesize(case.leaf, first(sites), first(mismatch))
         @test_throws MethodError equilibrium_gas_exchange(
-            case.steady, first(forcings), case.diffusion, PrescribedLeafHumidity(), case.solver, first(mismatch),
+            case.steady, first(forcings), case.diffusion, PrescribedLeafHumidity(), case.solver,
+            first(mismatch),
         )
         @test_throws MethodError fluorescence_inputs(p, first(sites), first(mismatch))
         # A second explicit convention can be compiled without changing the core.

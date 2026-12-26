@@ -5,7 +5,7 @@ function check_fluorescence_batches(to_device, synchronize)
         p=case.leaf.photosynthesis
         e, v=case.settings["experiment"], case.settings["validation"]
         key=FT===Float32 ? "float32" : "float64"
-        rtol, atol=FT(v[key*"_relative_tolerance"]), FT(v[key*"_flux_absolute_tolerance"])
+        rtol, atol=FT(v[key * "_relative_tolerance"]), FT(v[key * "_flux_absolute_tolerance"])
         rates=biochemical_rates(p.temperature, e["temperature_K"], e["oxygen_Pa"])
         environments=[
             LeafEnvironment(

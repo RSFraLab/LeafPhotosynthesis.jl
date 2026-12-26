@@ -9,17 +9,17 @@ Both parameters must be supplied explicitly from parameter files. Throws
 `ArgumentError` unless `electrons_per_carboxylation > 0` and `oxygenation_cost ≥ 0` are
 finite.
 """
-Base.@kwdef struct C3Stoichiometry{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct C3Stoichiometry{FT <: Real} <: AbstractLeafScalar
     electrons_per_carboxylation::FT
     oxygenation_cost::FT
-    function C3Stoichiometry{FT}(fields::Vararg{Any,2}) where {FT<:Real}
+    function C3Stoichiometry{FT}(fields::Vararg{Any, 2}) where {FT <: Real}
         s = new{FT}(continuous_fields(FT, C3Stoichiometry{FT}, fields)...)
         is_positive(s.electrons_per_carboxylation) && is_nonnegative(s.oxygenation_cost) ||
             throw(ArgumentError("C3Stoichiometry requires finite electrons_per_carboxylation > 0 and oxygenation_cost ≥ 0"))
         return s
     end
 end
-C3Stoichiometry(fields::Vararg{Real,2}) =
+C3Stoichiometry(fields::Vararg{Real, 2}) =
     C3Stoichiometry{scalar_type(C3Stoichiometry, fields...)}(fields...)
 
 """
@@ -94,13 +94,16 @@ well-defined across `Γ*`.
     light = electrons * excess / electron_demand(r, co2, s)
     assimilation = assimilation_capacity(r, co2, oxygen, electrons, s, limitation) * excess
     net = assimilation - r.respiration
-    return typed_result(typeof(rubisco + light + net), (;
-        rubisco_limited = rubisco,
-        electron_limited = light,
-        assimilation,
-        r.respiration,
-        net_assimilation = net,
-    ))
+    return typed_result(
+        typeof(rubisco + light + net),
+        (;
+            rubisco_limited = rubisco,
+            electron_limited = light,
+            assimilation,
+            r.respiration,
+            net_assimilation = net,
+        ),
+    )
 end
 
 """
@@ -132,12 +135,15 @@ outside the physical domain gives `NaN` in every field. Only
     capacity = assimilation_capacity(r, co2, oxygen, electrons, s, limitation)
     carboxylation = capacity * co2
     photorespiratory_co2 = capacity * r.gamma_star
-    linear_flow = s.electrons_per_carboxylation * capacity *
-                  (co2 + s.oxygenation_cost * r.gamma_star)
-    return typed_result(typeof(carboxylation + photorespiratory_co2 + linear_flow + r.respiration), (;
-        carboxylation,
-        photorespiratory_co2,
-        r.respiration,
-        linear_electron_flow = linear_flow,
-    ))
+    linear_flow =
+        s.electrons_per_carboxylation * capacity *
+        (co2 + s.oxygenation_cost * r.gamma_star)
+    return typed_result(
+        typeof(carboxylation + photorespiratory_co2 + linear_flow + r.respiration),
+        (;
+            carboxylation,
+            photorespiratory_co2,
+            r.respiration,
+            linear_electron_flow = linear_flow,
+        ))
 end

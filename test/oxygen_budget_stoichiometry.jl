@@ -8,8 +8,9 @@
         settings = read_bonan_parameters(FT, joinpath(EXAMPLES, "parameters", "core_exchange.toml"))
         leaf, _ = core_leaf(FT, p, settings)
         base = leaf.photosynthesis
-        for stoichiometry in (C3Stoichiometry(FT(4), FT(2)), C3Stoichiometry(FT(4.5), FT(10.5) / FT(4.5)),
-                C3Stoichiometry(FT(5), FT(1)))
+        for stoichiometry in (
+            C3Stoichiometry(FT(4), FT(2)), C3Stoichiometry(FT(4.5), FT(10.5) / FT(4.5)),
+            C3Stoichiometry(FT(5), FT(1)))
             model = C3Photosynthesis(base.temperature, base.electron_transport, stoichiometry,
                 base.limitation, base.assimilation_sign)
             for co2 in FT.((2, 5, 20, 40, 100)), par in FT.((0, 200, 1600))
@@ -17,7 +18,8 @@
                 ox = oxygen_exchange(leaf.oxygen, model, site)
                 carbon = photosynthesize(model, site)
                 turnover = biochemical_turnover(model, site)
-                scale = turnover.carboxylation + turnover.photorespiratory_co2 + turnover.respiration
+                scale =
+                    turnover.carboxylation + turnover.photorespiratory_co2 + turnover.respiration
                 @test isapprox(ox.net_release, carbon.net_assimilation; atol = 16eps(FT) * scale)
                 @test isapprox(ox.gross_production, ox.carboxylation + ox.rubisco_oxygenation;
                     rtol = 4eps(FT), atol = 4eps(FT) * scale)

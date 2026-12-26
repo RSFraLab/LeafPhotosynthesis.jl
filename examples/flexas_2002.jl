@@ -6,15 +6,19 @@
 using LeafPhotosynthesis
 include("setup/flexas_2002.jl")
 
-function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
+function flexas_2002_curves(::Type{FT}) where {FT <: AbstractFloat}
     ref = setup_flexas_2002(FT)
     x = ref.settings["experiment"]
     dig = ref.settings["digitized_flexas_2002"]
 
     ppfd_grid = collect(x["ppfd_start"]:x["ppfd_step"]:x["ppfd_stop"])
     g_levels = FT.(x["fig2_conductances_mmol"])
-    cases_combined = [setup_flexas_2002(FT; g_sw_mmol = g, enable_nonstomatal = true) for g in g_levels]
-    cases_stomatal_only = [setup_flexas_2002(FT; g_sw_mmol = g, enable_nonstomatal = false) for g in g_levels]
+    cases_combined = [setup_flexas_2002(
+        FT; g_sw_mmol = g, enable_nonstomatal = true,
+    ) for g in g_levels]
+    cases_stomatal_only = [setup_flexas_2002(
+        FT; g_sw_mmol = g, enable_nonstomatal = false,
+    ) for g in g_levels]
 
     # Full conductance x irradiance evaluation grid across all fluorescence formulations
     # and internal thylakoid/stromal diagnostics.
@@ -112,7 +116,9 @@ function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
     # 4. Mechanistic controls at severe water stress (g = 39 mmol m^-2 s^-1):
     #    ambient air vs. Fig. 3C high-CO2 / O2-depleted reversion, qT state transitions,
     #    and Fig. 5 DTT xanthophyll-inhibited unquenched limit (KN = 0).
-    severe_case = setup_flexas_2002(FT; g_sw_mmol = x["controls_conductance_mmol"], enable_nonstomatal = true)
+    severe_case = setup_flexas_2002(
+        FT; g_sw_mmol = x["controls_conductance_mmol"], enable_nonstomatal = true,
+    )
     controls_grid = collect(x["ppfd_start"]:x["ppfd_step"]:x["controls_ppfd_stop"])
     controls_rows = map(controls_grid) do ppfd
         amb = evaluate_flexas_point(severe_case, ppfd)
@@ -195,7 +201,9 @@ function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
             drought_peak = pk_drt.peak,
             drought_peak_ppfd = pk_drt.ppfd,
             pam2000_combined_rmse = flexas_rmse(FT, [r.pam2000_combined for r in d_lit], obs_lit),
-            pam2000_stomatal_rmse = flexas_rmse(FT, [r.pam2000_stomatal_only for r in d_lit], obs_lit),
+            pam2000_stomatal_rmse = flexas_rmse(
+                FT, [r.pam2000_stomatal_only for r in d_lit], obs_lit,
+            ),
             pure_psii_rmse = flexas_rmse(FT, [r.pure_psii_combined for r in d_lit], obs_lit),
             qt_pam2000_rmse = flexas_rmse(FT, [r.qt_pam2000_combined for r in d_lit], obs_lit),
             cotton_rmse = flexas_rmse(FT, [r.cotton_combined for r in d_lit], obs_lit),
@@ -249,14 +257,20 @@ function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
     #    transfer rates, well watered and under severe drought.
     cn = ref.settings["connectivity"]
     curve_rates = FT.(cn["light_response_transfer_rates"])
-    curve_cases = [setup_flexas_2002(FT; g_sw_mmol = g, enable_nonstomatal = true)
-        for g in FT.(cn["light_response_conductances_mmol"])]
-    curve_columns = [Symbol("g", round(Int, Float64(case.g_sw)), "_ku_", transfer_rate_label(rate))
-        for case in curve_cases for rate in curve_rates]
+    curve_cases = [
+        setup_flexas_2002(FT; g_sw_mmol = g, enable_nonstomatal = true)
+        for g in FT.(cn["light_response_conductances_mmol"])
+    ]
+    curve_columns = [
+        Symbol("g", round(Int, Float64(case.g_sw)), "_ku_", transfer_rate_label(rate))
+        for case in curve_cases for rate in curve_rates
+    ]
     connectivity_curves(observer_of) = map(ppfd_grid[2:end]) do ppfd
-        values = [flexas_fs_over_fo(case, with_transfer_rate(case, rate), observer_of(case),
+        values = [
+            flexas_fs_over_fo(case, with_transfer_rate(case, rate), observer_of(case),
                 flexas_photosystem_inputs(case, ppfd))
-            for case in curve_cases for rate in curve_rates]
+            for case in curve_cases for rate in curve_rates
+        ]
         (; incident_par = ppfd, NamedTuple{Tuple(curve_columns)}(Tuple(FT.(values)))...)
     end
     connectivity_rows = connectivity_curves(case -> case.pam_ideal)
@@ -270,11 +284,19 @@ function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
     #    weight also sets the dark-adapted apparent Fv/Fm, which Flexas et al. measured.
     grid_rates = FT.(cn["transfer_rates"])
     psi_weights = collect(cn["psi_weight_start"]:cn["psi_weight_step"]:cn["psi_weight_stop"])
-    lit_points = reduce(vcat, map(eachindex(g_levels)) do idx
-        case = cases_combined[idx]
-        [(; case, row.observed_fs_over_fo, inputs = flexas_photosystem_inputs(case, row.incident_par))
-            for row in digitized_by_g[idx] if !row.dark]
-    end)
+    lit_points = reduce(
+        vcat,
+        map(eachindex(g_levels)) do idx
+            case = cases_combined[idx]
+            [
+                (;
+                    case, row.observed_fs_over_fo,
+                    inputs = flexas_photosystem_inputs(case, row.incident_par),
+                )
+                for row in digitized_by_g[idx] if !row.dark
+            ]
+        end,
+    )
     rmse_columns = Tuple(Symbol("rmse_ku_", transfer_rate_label(rate)) for rate in grid_rates)
     connectivity_rmse_rows = map(psi_weights) do weight
         observer = PAMFluorescenceObserver(;
@@ -282,8 +304,12 @@ function flexas_2002_curves(::Type{FT}) where {FT<:AbstractFloat}
             psi_sensitivity = weight * ref.pam_pam2000.psii_sensitivity,
         )
         errors = map(grid_rates) do rate
-            predicted = [flexas_fs_over_fo(p.case, with_transfer_rate(p.case, rate), observer, p.inputs)
-                for p in lit_points]
+            predicted = [
+                flexas_fs_over_fo(
+                    p.case, with_transfer_rate(p.case, rate), observer, p.inputs,
+                )
+                for p in lit_points
+            ]
             flexas_rmse(FT, predicted, [p.observed_fs_over_fo for p in lit_points])
         end
         dark = dark_pam_levels(observer, ref.fl_cyto, ref.alpha2_dark, ref.alpha1_dark)

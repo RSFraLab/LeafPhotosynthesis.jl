@@ -39,16 +39,16 @@ Bundle leaf-surface drivers for stomatal target evaluation: net `assimilation`
 humidity driver ([`BallBerry`](@ref) `relative_humidity`, [`Medlyn`](@ref) `vpd`); the other
 is not used and may be `NaN`.
 """
-Base.@kwdef struct StomatalDrivers{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct StomatalDrivers{FT <: Real} <: AbstractLeafScalar
     assimilation::FT
     surface_co2::FT
     pressure::FT
     relative_humidity::FT
     vpd::FT
-    StomatalDrivers{FT}(fields::Vararg{Any,5}) where {FT<:Real} =
+    StomatalDrivers{FT}(fields::Vararg{Any, 5}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, StomatalDrivers{FT}, fields)...)
 end
-StomatalDrivers(fields::Vararg{Real,5}) =
+StomatalDrivers(fields::Vararg{Real, 5}) =
     StomatalDrivers{scalar_type(StomatalDrivers, fields...)}(fields...)
 
 """
@@ -67,19 +67,19 @@ Throws `ArgumentError` unless `minimum_conductance ≥ 0`, `slope ≥ 0` and
 parameters, set once on the host, so an invalid value is reported where it is entered
 rather than as `NaN` results later.
 """
-Base.@kwdef struct BallBerry{FT<:Real} <: AbstractLinearStomatalTarget
+Base.@kwdef struct BallBerry{FT <: Real} <: AbstractLinearStomatalTarget
     minimum_conductance::FT
     slope::FT
     micromole_to_mole::FT
-    function BallBerry{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function BallBerry{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, BallBerry{FT}, fields)...)
         is_nonnegative(p.minimum_conductance) && is_nonnegative(p.slope) &&
-            is_positive(p.micromole_to_mole) ||
+        is_positive(p.micromole_to_mole) ||
             throw(ArgumentError("BallBerry requires finite minimum_conductance ≥ 0, slope ≥ 0 and micromole_to_mole > 0"))
         return p
     end
 end
-BallBerry(fields::Vararg{Real,3}) =
+BallBerry(fields::Vararg{Real, 3}) =
     BallBerry{scalar_type(BallBerry, fields...)}(fields...)
 
 """
@@ -103,20 +103,20 @@ Throws `ArgumentError` unless `minimum_conductance ≥ 0`, `slope ≥ 0`,
 once on the host, so an invalid value is reported where it is entered rather than as
 `NaN` results later.
 """
-Base.@kwdef struct Medlyn{FT<:Real} <: AbstractLinearStomatalTarget
+Base.@kwdef struct Medlyn{FT <: Real} <: AbstractLinearStomatalTarget
     minimum_conductance::FT
     slope::FT
     micromole_to_mole::FT
     vpd_floor::FT
-    function Medlyn{FT}(fields::Vararg{Any,4}) where {FT<:Real}
+    function Medlyn{FT}(fields::Vararg{Any, 4}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, Medlyn{FT}, fields)...)
         is_nonnegative(p.minimum_conductance) && is_nonnegative(p.slope) &&
-            is_positive(p.micromole_to_mole) && is_positive(p.vpd_floor) ||
+        is_positive(p.micromole_to_mole) && is_positive(p.vpd_floor) ||
             throw(ArgumentError("Medlyn requires finite minimum_conductance ≥ 0, slope ≥ 0, and positive micromole_to_mole and vpd_floor"))
         return p
     end
 end
-Medlyn(fields::Vararg{Real,4}) =
+Medlyn(fields::Vararg{Real, 4}) =
     Medlyn{scalar_type(Medlyn, fields...)}(fields...)
 
 """
@@ -171,14 +171,21 @@ values outside `[0, 1]` or non-finite values yield `NaN` in [`target_conductance
 [`EquilibriumInvalidInput`](@ref) in [`equilibrium_gas_exchange`](@ref). Humidity-driver
 and diffusivity-ratio checks delegate to `target`.
 """
-Base.@kwdef struct ScaledStomatalTarget{T<:AbstractLinearStomatalTarget,FT<:Real} <: AbstractLinearStomatalTarget
+Base.@kwdef struct ScaledStomatalTarget{
+    T <: AbstractLinearStomatalTarget, FT <: Real,
+} <: AbstractLinearStomatalTarget
     target::T
     scale::FT
-    ScaledStomatalTarget{T,FT}(fields::Vararg{Any,2}) where {T<:AbstractLinearStomatalTarget,FT<:Real} =
-        new{T,FT}(continuous_fields(FT, ScaledStomatalTarget{T,FT}, fields)...)
+    ScaledStomatalTarget{T, FT}(fields::Vararg{
+        Any,
+        2,
+    }) where {
+        T <: AbstractLinearStomatalTarget, FT <: Real,
+    } =
+        new{T, FT}(continuous_fields(FT, ScaledStomatalTarget{T, FT}, fields)...)
 end
 ScaledStomatalTarget(target::AbstractLinearStomatalTarget, scale::Real) =
-    ScaledStomatalTarget{typeof(target),scalar_type(ScaledStomatalTarget, scale)}(target, scale)
+    ScaledStomatalTarget{typeof(target), scalar_type(ScaledStomatalTarget, scale)}(target, scale)
 
 """
     SteadyStateStomata(target)
@@ -187,7 +194,7 @@ ScaledStomatalTarget(target::AbstractLinearStomatalTarget, scale::Real) =
 Wrap an [`AbstractStomatalTarget`](@ref) for steady-state stomatal target
 evaluation and coupled [`equilibrium_gas_exchange`](@ref) solves.
 """
-Base.@kwdef struct SteadyStateStomata{T<:AbstractStomatalTarget} <: AbstractStomatalModel
+Base.@kwdef struct SteadyStateStomata{T <: AbstractStomatalTarget} <: AbstractStomatalModel
     target::T
 end
 
@@ -201,21 +208,33 @@ and `closing_timescale` [s].
 
 Parameters are immutable; the caller owns [`StomatalState`](@ref) and time stepping.
 """
-Base.@kwdef struct PrognosticStomata{T<:AbstractStomatalTarget,FT<:Real} <: AbstractStomatalModel
+Base.@kwdef struct PrognosticStomata{T <: AbstractStomatalTarget, FT <: Real} <:
+                   AbstractStomatalModel
     target::T
     opening_timescale::FT
     closing_timescale::FT
-    function PrognosticStomata{T,FT}(fields::Vararg{Any,3}) where {T<:AbstractStomatalTarget,FT<:Real}
-        p = new{T,FT}(continuous_fields(FT, PrognosticStomata{T,FT}, fields)...)
+    function PrognosticStomata{T, FT}(fields::Vararg{
+        Any,
+        3,
+    }) where {
+        T <: AbstractStomatalTarget, FT <: Real,
+    }
+        p = new{T, FT}(continuous_fields(FT, PrognosticStomata{T, FT}, fields)...)
         is_positive(p.opening_timescale) && is_positive(p.closing_timescale) ||
             throw(ArgumentError("stomatal timescales must be positive and finite"))
         return p
     end
 end
-PrognosticStomata(target::AbstractStomatalTarget, opening_timescale::Real, closing_timescale::Real) =
+PrognosticStomata(
+    target::AbstractStomatalTarget, opening_timescale::Real, closing_timescale::Real,
+) =
     PrognosticStomata{
-        typeof(target),scalar_type(PrognosticStomata, opening_timescale, closing_timescale),
-    }(target, opening_timescale, closing_timescale)
+        typeof(target), scalar_type(PrognosticStomata, opening_timescale, closing_timescale),
+    }(
+        target,
+        opening_timescale,
+        closing_timescale,
+    )
 
 # Domain of the target itself: fixed targets are validated on the host; per-leaf
 # `ScaledStomatalTarget` carries a runtime `scale ∈ [0, 1]` checked here at every entry point.
@@ -278,14 +297,14 @@ PrognosticStomata(target::AbstractStomatalTarget, opening_timescale::Real, closi
     one(drivers.vpd) + p.slope / sqrt(primal_max(drivers.vpd, p.vpd_floor))
 
 @inline target_scalar_type(
-    ::BallBerry{FT}, ::Union{StomatalDrivers{D},GasExchangeEnvironment{D}}, ::SeriesDiffusion,
-) where {FT,D} = promote_type(FT, D)
+    ::BallBerry{FT}, ::Union{StomatalDrivers{D}, GasExchangeEnvironment{D}}, ::SeriesDiffusion,
+) where {FT, D} = promote_type(FT, D)
 @inline target_scalar_type(
-    ::Medlyn{FT}, ::Union{StomatalDrivers{D},GasExchangeEnvironment{D}}, ::SeriesDiffusion{DF},
-) where {FT,D,DF} = promote_type(FT, D, DF)
+    ::Medlyn{FT}, ::Union{StomatalDrivers{D}, GasExchangeEnvironment{D}}, ::SeriesDiffusion{DF},
+) where {FT, D, DF} = promote_type(FT, D, DF)
 @inline target_scalar_type(
-    p::ScaledStomatalTarget{T,FT}, drivers, diffusion::SeriesDiffusion,
-) where {T,FT} = promote_type(FT, target_scalar_type(p.target, drivers, diffusion))
+    p::ScaledStomatalTarget{T, FT}, drivers, diffusion::SeriesDiffusion,
+) where {T, FT} = promote_type(FT, target_scalar_type(p.target, drivers, diffusion))
 
 # Shared `(g0, gain)` coefficients for linear stomatal targets of the form
 # `g_sw = g0 + gain * max(A_n, 0) / C_s`, where `gain` has units
@@ -295,14 +314,19 @@ PrognosticStomata(target::AbstractStomatalTarget, opening_timescale::Real, closi
 # order. More general optimality laws must provide their own closure rather than forcing
 # them into this linear form.
 @inline stomatal_target_coefficients(p::BallBerry, drivers, ::SeriesDiffusion) =
-    (p.minimum_conductance, p.slope * drivers.relative_humidity * p.micromole_to_mole * drivers.pressure)
+    (
+        p.minimum_conductance,
+        p.slope * drivers.relative_humidity * p.micromole_to_mole * drivers.pressure,
+    )
 @inline stomatal_target_coefficients(p::Medlyn, drivers, diffusion::SeriesDiffusion) =
     (
         p.minimum_conductance,
         diffusion.diffusivity_ratio * medlyn_sensitivity(p, drivers) *
         p.micromole_to_mole * drivers.pressure,
     )
-@inline function stomatal_target_coefficients(p::ScaledStomatalTarget, drivers, diffusion::SeriesDiffusion)
+@inline function stomatal_target_coefficients(
+    p::ScaledStomatalTarget, drivers, diffusion::SeriesDiffusion,
+)
     g0 = stomatal_minimum_conductance(p.target)
     S = target_scalar_type(p, drivers, diffusion)
     exact_zero_scale(p) && return (g0, zero(S))
@@ -319,7 +343,9 @@ end
     (p.minimum_conductance, p.slope * p.micromole_to_mole * drivers.pressure)
 @inline stomatal_uptake_coefficients(p::Medlyn, drivers, diffusion::SeriesDiffusion) =
     (p.minimum_conductance, diffusion.diffusivity_ratio * p.micromole_to_mole * drivers.pressure)
-@inline function stomatal_uptake_coefficients(p::ScaledStomatalTarget, drivers, diffusion::SeriesDiffusion)
+@inline function stomatal_uptake_coefficients(
+    p::ScaledStomatalTarget, drivers, diffusion::SeriesDiffusion,
+)
     g0 = stomatal_minimum_conductance(p.target)
     S = target_scalar_type(p, drivers, diffusion)
     exact_zero_scale(p) && return (g0, zero(S))
@@ -353,45 +379,56 @@ minimum conductance `g₀`.
 """
 @inline function target_conductance(p::BallBerry, d::StomatalDrivers, diffusion::SeriesDiffusion)
     require_compatible(target_conductance, p, d, diffusion)
-    pos_assim = exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
+    pos_assim =
+        exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
     uptake = pos_assim * p.micromole_to_mole
-    S = typeof(p.minimum_conductance + p.slope * uptake * d.relative_humidity * d.pressure / d.surface_co2)
+    S = typeof(p.minimum_conductance +
+           p.slope * uptake * d.relative_humidity * d.pressure / d.surface_co2)
     valid_stomatal_drivers(p, d) || return S(NaN)
-    (exact_zero_scalar(uptake) || (iszero(primal_scalar(uptake)) && iszero(primal_scalar(d.surface_co2)))) &&
+    (exact_zero_scalar(uptake) ||
+     (iszero(primal_scalar(uptake)) && iszero(primal_scalar(d.surface_co2)))) &&
         return S(p.minimum_conductance)
-    return S(p.minimum_conductance + p.slope * uptake * d.relative_humidity * d.pressure / d.surface_co2)
+    return S(p.minimum_conductance +
+             p.slope * uptake * d.relative_humidity * d.pressure / d.surface_co2)
 end
 
 @inline function target_conductance(p::Medlyn, d::StomatalDrivers, diffusion::SeriesDiffusion)
     require_compatible(target_conductance, p, d, diffusion)
     ratio = diffusion.diffusivity_ratio
-    pos_assim = exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
+    pos_assim =
+        exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
     uptake = pos_assim * p.micromole_to_mole
     S = typeof(p.minimum_conductance + p.slope + ratio + p.vpd_floor +
-        uptake * d.pressure / d.surface_co2 + d.vpd)
+           uptake * d.pressure / d.surface_co2 + d.vpd)
     valid_stomatal_drivers(p, d) && is_positive(ratio) || return S(NaN)
-    (exact_zero_scalar(uptake) || (iszero(primal_scalar(uptake)) && iszero(primal_scalar(d.surface_co2)))) &&
+    (exact_zero_scalar(uptake) ||
+     (iszero(primal_scalar(uptake)) && iszero(primal_scalar(d.surface_co2)))) &&
         return S(p.minimum_conductance)
     sensitivity = medlyn_sensitivity(p, d)
     return S(p.minimum_conductance + ratio * sensitivity * uptake * d.pressure / d.surface_co2)
 end
 
-@inline function target_conductance(p::ScaledStomatalTarget, d::StomatalDrivers, diffusion::SeriesDiffusion)
+@inline function target_conductance(
+    p::ScaledStomatalTarget, d::StomatalDrivers, diffusion::SeriesDiffusion,
+)
     require_compatible(target_conductance, p, d, diffusion)
     S = target_scalar_type(p, d, diffusion)
     valid_stomatal_drivers(p, d) && valid_target_diffusion(p, diffusion) || return S(NaN)
     g0, gain = stomatal_target_coefficients(p, d, diffusion)
     is_nonnegative(gain) || return S(NaN)
     exact_one_scale(p) && return S(target_conductance(base_stomatal_target(p), d, diffusion))
-    pos_assim = exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
+    pos_assim =
+        exceeds(d.assimilation, zero(d.assimilation)) ? d.assimilation : zero(d.assimilation)
     (exact_zero_scalar(pos_assim) || exact_zero_scalar(gain) ||
-        (iszero(primal_scalar(pos_assim)) && iszero(primal_scalar(d.surface_co2)))) &&
+     (iszero(primal_scalar(pos_assim)) && iszero(primal_scalar(d.surface_co2)))) &&
         return S(g0)
     return S(g0 + gain * pos_assim / d.surface_co2)
 end
 
 @inline target_conductance(
-    p::Union{SteadyStateStomata,PrognosticStomata}, d::StomatalDrivers, diffusion::SeriesDiffusion, water...,
+    p::Union{
+        SteadyStateStomata, PrognosticStomata,
+    }, d::StomatalDrivers, diffusion::SeriesDiffusion, water...,
 ) = target_conductance(p.target, d, diffusion, water...)
 @inline target_conductance(::NoStomatalDynamics, ::StomatalDrivers, ::SeriesDiffusion) = nothing
 
@@ -399,7 +436,9 @@ end
 # is the gain of the humidity at the leaf surface (`PrescribedLeafHumidity`) or, with
 # `WaterVaporDiffusion`, the humidity-free coefficient of `stomatal_uptake_coefficients`. `air` holds
 # `relative_humidity` and `vpd`.
-@inline conductance_at_uptake(::AbstractLinearStomatalTarget, ::PrescribedLeafHumidity, air, g0, k) =
+@inline conductance_at_uptake(
+    ::AbstractLinearStomatalTarget, ::PrescribedLeafHumidity, air, g0, k,
+) =
     (g0 + k, one(k))
 
 @inline function conductance_at_uptake(::BallBerry, water::WaterVaporDiffusion, air, g0, k)
@@ -438,15 +477,18 @@ with `drivers.relative_humidity` and `drivers.vpd` those of the air outside the 
 (see [`equilibrium_gas_exchange`](@ref)).
 """
 @inline function target_conductance(
-    p::AbstractLinearStomatalTarget, d::StomatalDrivers, diffusion::SeriesDiffusion, water::WaterVaporDiffusion,
+    p::AbstractLinearStomatalTarget, d::StomatalDrivers, diffusion::SeriesDiffusion,
+    water::WaterVaporDiffusion,
 )
     require_compatible(target_conductance, p, d, diffusion, water)
     S = promote_type(target_scalar_type(p, d, diffusion), typeof(water.boundary_water))
     valid_stomatal_drivers(p, d) && valid_target_diffusion(p, diffusion) &&
-        is_positive_or_inf(water.boundary_water) || return S(NaN)
+    is_positive_or_inf(water.boundary_water) || return S(NaN)
     g0, coeff = stomatal_uptake_coefficients(p, d, diffusion)
     exceeds(d.assimilation, zero(d.assimilation)) && !exact_zero_scalar(coeff) || return S(g0)
-    return S(first(conductance_at_uptake(base_stomatal_target(p), water, d, g0, coeff * d.assimilation / d.surface_co2)))
+    return S(first(conductance_at_uptake(
+        base_stomatal_target(p), water, d, g0, coeff * d.assimilation / d.surface_co2,
+    )))
 end
 
 """
@@ -459,7 +501,9 @@ Compute the stomatal H₂O conductance rate of change ``\\mathrm{d}g_{sw}/\\math
 Invalid drivers (see [`target_conductance`](@ref)) or a negative or non-finite state
 conductance give `NaN`; a closed state (`conductance = 0`) is valid.
 """
-@inline function stomatal_tendency(p::PrognosticStomata, state::StomatalState, d::StomatalDrivers, diffusion::SeriesDiffusion)
+@inline function stomatal_tendency(
+    p::PrognosticStomata, state::StomatalState, d::StomatalDrivers, diffusion::SeriesDiffusion,
+)
     require_compatible(stomatal_tendency, p, state, d, diffusion)
     target = target_conductance(p, d, diffusion)
     tau = exceeds(target, state.conductance) ? p.opening_timescale : p.closing_timescale
@@ -467,7 +511,9 @@ conductance give `NaN`; a closed state (`conductance = 0`) is valid.
     return is_nonnegative(state.conductance) ? tendency : oftype(tendency, NaN)
 end
 
-@inline stomatal_tendency(::NoStomatalDynamics, state::StomatalState, ::StomatalDrivers, ::SeriesDiffusion) =
+@inline stomatal_tendency(
+    ::NoStomatalDynamics, state::StomatalState, ::StomatalDrivers, ::SeriesDiffusion,
+) =
     zero(state.conductance)
 
 @inline stomatal_outputs(p::PrognosticStomata, state, drivers, diffusion) =

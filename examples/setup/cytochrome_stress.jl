@@ -160,8 +160,12 @@ function setup_cytochrome_stress(::Type{FT}; vcmax_factor::FT = one(FT),
     solver = core_solver(FT, core)
 
     return (;
-        cyto_leaf = LeafModel(; photosynthesis = cyto_photo, stomata = medlyn, oxygen = base_leaf.oxygen),
-        fvcb_leaf = LeafModel(; photosynthesis = fvcb_photo, stomata = medlyn, oxygen = base_leaf.oxygen),
+        cyto_leaf = LeafModel(;
+            photosynthesis = cyto_photo, stomata = medlyn, oxygen = base_leaf.oxygen,
+        ),
+        fvcb_leaf = LeafModel(;
+            photosynthesis = fvcb_photo, stomata = medlyn, oxygen = base_leaf.oxygen,
+        ),
         jb_connected,
         jb_puddle,
         cotton_fl,

@@ -7,8 +7,12 @@ using LeafPhotosynthesis: EquilibriumSolution, EquilibriumInvalidInput, Equilibr
     dark_balanced_psii_partition, state_transition_partition, quenching_rate
 
 function precision_case(::Type{FT}) where {FT}
-    bio = read_bonan_parameters(FT, joinpath(dirname(@__DIR__), "examples", "parameters", "bonan_11_1.toml"))
-    core = read_bonan_parameters(FT, joinpath(dirname(@__DIR__), "examples", "parameters", "core_exchange.toml"))
+    bio = read_bonan_parameters(
+        FT, joinpath(dirname(@__DIR__), "examples", "parameters", "bonan_11_1.toml"),
+    )
+    core = read_bonan_parameters(
+        FT, joinpath(dirname(@__DIR__), "examples", "parameters", "core_exchange.toml"),
+    )
     leaf, diffusion = core_leaf(FT, bio, core)
     gas = core_environment(FT, bio, core)
     site = LeafEnvironment(gas.temperature, gas.absorbed_par, FT(28), gas.oxygen)
@@ -29,7 +33,9 @@ end
         θ -> photosynthesize(with_curvature(θ), c.site).net_assimilation,
         θ -> biochemical_turnover(with_curvature(θ), c.site).carboxylation,
         θ -> oxygen_exchange(c.leaf.oxygen, with_curvature(θ), c.site).net_release,
-        θ -> equilibrium_gas_exchange(steady(θ), c.gas, c.diffusion, PrescribedLeafHumidity(), c.solver).exchange.net_assimilation,
+        θ -> equilibrium_gas_exchange(
+            steady(θ), c.gas, c.diffusion, PrescribedLeafHumidity(), c.solver,
+        ).exchange.net_assimilation,
     )
         derivative = ForwardDiff.derivative(f, 0.98)
         h = 1e-6
@@ -43,12 +49,13 @@ end
     @test_throws MethodError C3Photosynthesis(p32.temperature, p32.electron_transport,
         p32.stoichiometry, QuadraticLimitation(0.98), p32.assimilation_sign)
     @test_throws MethodError ElectronTransportParameters(0.5f0, 0.85f0, QuadraticLimitation(0.7))
-    @test_throws MethodError PrognosticStomata(BallBerry(0.01, 9.0, 1e-6), 600f0, 900f0)
+    @test_throws MethodError PrognosticStomata(BallBerry(0.01, 9.0, 1e-6), 600.0f0, 900.0f0)
     @test_throws MethodError ScaledStomatalTarget(BallBerry(0.01, 9.0, 1e-6), 0.5f0)
-    @test_throws MethodError ScaledStomatalTarget(BallBerry(0.01f0, 9.0f0, 1f-6), 0.5)
+    @test_throws MethodError ScaledStomatalTarget(BallBerry(0.01f0, 9.0f0, 1.0f-6), 0.5)
     @test_throws MethodError LeafModel(p32, c.leaf.stomata, c.leaf.oxygen)
     @test_throws MethodError C3TemperatureResponse(p32.temperature.vcmax, p.temperature.jmax,
-        p32.temperature.respiration, p32.temperature.kc, p32.temperature.ko, p32.temperature.gamma_star)
+        p32.temperature.respiration, p32.temperature.kc, p32.temperature.ko,
+        p32.temperature.gamma_star)
     @test all(x -> x isa Float32, values(photosynthesize(c32.leaf, c32.site)))
 end
 
@@ -56,27 +63,37 @@ end
     c64, c32 = precision_case(Float64), precision_case(Float32)
     @test_throws MethodError photosynthesize(c64.leaf, c32.site)
     @test_throws MethodError photosynthesize(c32.leaf, c64.site)
-    @test_throws MethodError photosynthesize(c64.leaf, c64.site, PrescribedPSIIExcitation(400f0))
+    @test_throws MethodError photosynthesize(c64.leaf, c64.site, PrescribedPSIIExcitation(400.0f0))
     @test_throws MethodError gas_exchange(c64.leaf, c64.gas, StomatalState(0.2f0), c64.diffusion)
     @test_throws MethodError leaf_tendencies(c64.leaf, c64.gas, c64.state, c32.diffusion)
-    @test_throws MethodError equilibrium_gas_exchange(c64.steady, c64.gas, c64.diffusion, PrescribedLeafHumidity(), c32.solver)
-    @test_throws MethodError assimilation_sensitivity(c64.leaf.photosynthesis, c64.gas, c32.state, c64.diffusion)
-    @test_throws MethodError transpiration_sensitivity(WaterVaporDiffusion(1.4), c32.state, 1400.0, 101325.0)
+    @test_throws MethodError equilibrium_gas_exchange(
+        c64.steady, c64.gas, c64.diffusion, PrescribedLeafHumidity(), c32.solver,
+    )
+    @test_throws MethodError assimilation_sensitivity(
+        c64.leaf.photosynthesis, c64.gas, c32.state, c64.diffusion,
+    )
+    @test_throws MethodError transpiration_sensitivity(
+        WaterVaporDiffusion(1.4), c32.state, 1400.0, 101325.0,
+    )
     @test_throws MethodError target_conductance(c64.leaf.stomata.target,
-        StomatalDrivers(10f0, 30f0, 101325f0, 0.6f0, 1200f0), c64.diffusion)
+        StomatalDrivers(10.0f0, 30.0f0, 101325.0f0, 0.6f0, 1200.0f0), c64.diffusion)
     @test_throws MethodError target_conductance(c64.leaf.stomata.target,
         StomatalDrivers(10.0, 30.0, 101325.0, 0.6, 1200.0), c32.diffusion)
     @test_throws MethodError temperature_response(c32.leaf.photosynthesis.temperature.kc, 298.15)
     jb64, jb32 = c64.jb, c32.jb
-    site32 = LeafEnvironment(298.15f0, 800f0, 25f0, 21000f0)
+    site32 = LeafEnvironment(298.15f0, 800.0f0, 25.0f0, 21000.0f0)
     @test_throws MethodError state_transition_partition(jb64.rule, jb64.fl_ku2, jb64.photo, site32)
-    @test_throws MethodError dark_balanced_psii_partition(jb64.fl_ku2, jb64.photo, 298.15f0, 25f0, 21000f0)
+    @test_throws MethodError dark_balanced_psii_partition(
+        jb64.fl_ku2, jb64.photo, 298.15f0, 25.0f0, 21000.0f0,
+    )
     @test_throws MethodError fluorescence(jb64.fl_ku2, fluorescence_inputs(jb32.photo, site32))
     # Duals over the same float type are accepted, and the check folds away.
     d = Dual{:t}(800.0, 1.0)
     @test isfinite(ForwardDiff.value(photosynthesize(c64.leaf,
         LeafEnvironment(298.15 + zero(d), d, 28.0 + zero(d), 21000.0 + zero(d))).net_assimilation))
-    @test LeafPhotosynthesis.same_precision(c64.leaf, LeafEnvironment{typeof(d)}(298.15, d, 28.0, 21000.0))
+    @test LeafPhotosynthesis.same_precision(
+        c64.leaf, LeafEnvironment{typeof(d)}(298.15, d, 28.0, 21000.0),
+    )
     @test !LeafPhotosynthesis.same_precision(c64.leaf, c32.site)
 end
 
@@ -87,9 +104,12 @@ end
         stomata = SteadyStateStomata(leaf.stomata.target), oxygen = leaf.oxygen)
     e = o.environment
     zero_o2(O) = GasExchangeEnvironment(e.temperature + zero(O), e.absorbed_par + zero(O),
-        e.ambient_co2 + zero(O), O, e.pressure + zero(O), e.relative_humidity + zero(O), e.vpd + zero(O))
+        e.ambient_co2 + zero(O), O, e.pressure + zero(O), e.relative_humidity + zero(O),
+        e.vpd + zero(O))
     statuses = map((0.0, Dual{:t}(0.0, 1.0), Dual{:t}(0.0, -1.0))) do O
-        equilibrium_gas_exchange(steady, zero_o2(O), o.diffusion, PrescribedLeafHumidity(), o.solver).status
+        equilibrium_gas_exchange(
+            steady, zero_o2(O), o.diffusion, PrescribedLeafHumidity(), o.solver,
+        ).status
     end
     @test statuses[1] == statuses[2] == statuses[3] == EquilibriumInvalidInput
     for x in (1.0, Dual{:t}(1.0, -1.0), Dual{:t}(1.0, 1.0))
@@ -104,7 +124,9 @@ end
         @test isfinite(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(0.0, seed)), drv0, d0))
         @test isfinite(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(1.0, seed)), drv0, d0))
         @test isnan(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(-1e-12, seed)), drv0, d0))
-        @test isnan(target_conductance(ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed)), drv0, d0))
+        @test isnan(target_conductance(
+            ScaledStomatalTarget(bb0, Dual{:t}(1.0 + 1e-12, seed)), drv0, d0,
+        ))
         @test equilibrium_gas_exchange(leaf.photosynthesis,
             SteadyStateStomata(ScaledStomatalTarget(bb0, Dual{:t}(-1e-12, seed))),
             e, o.diffusion, PrescribedLeafHumidity(), o.solver).status == EquilibriumInvalidInput
@@ -131,7 +153,9 @@ end
     for FT in (Float32, Float64)
         c = precision_case(FT)
         medlyn = Medlyn{FT}(0.01, 126.5, 1e-6, 1.0)
-        @test isfinite(target_conductance(medlyn, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, -5.0), c.diffusion))
+        @test isfinite(target_conductance(
+            medlyn, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, -5.0), c.diffusion,
+        ))
         bad_env = GasExchangeEnvironment(c.gas.temperature, c.gas.absorbed_par, c.gas.ambient_co2,
             c.gas.oxygen, c.gas.pressure, c.gas.relative_humidity, FT(NaN))
         @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(medlyn), bad_env,
@@ -143,8 +167,10 @@ end
         @test StomatalState(FT(-1)) isa StomatalState{FT}
         for bad_s in (FT(-0.01), FT(1.01), FT(NaN))
             st_bad = ScaledStomatalTarget(medlyn, bad_s)
-            @test st_bad isa ScaledStomatalTarget{typeof(medlyn),FT}
-            @test isnan(target_conductance(st_bad, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, 1200.0), c.diffusion))
+            @test st_bad isa ScaledStomatalTarget{typeof(medlyn), FT}
+            @test isnan(target_conductance(
+                st_bad, StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, 1200.0), c.diffusion,
+            ))
             @test equilibrium_gas_exchange(c.leaf.photosynthesis, SteadyStateStomata(st_bad), c.gas,
                 c.diffusion, PrescribedLeafHumidity(), c.solver).status == EquilibriumInvalidInput
         end
@@ -175,7 +201,7 @@ end
     gamma = ConstantResponse(4.0)
     @test PrescribedCompensationPoint(; response = gamma) === PrescribedCompensationPoint(gamma)
     @test OxygenScaledCompensationPoint(; response = gamma, reference_oxygen = 21000.0) ===
-        OxygenScaledCompensationPoint(gamma, 21000.0)
+          OxygenScaledCompensationPoint(gamma, 21000.0)
     target = BallBerry(0.01, 9.0, 1e-6)
     @test SteadyStateStomata(; target) === SteadyStateStomata(target)
     @test ScaledStomatalTarget(; target, scale = 0.5) === ScaledStomatalTarget(target, 0.5)
@@ -189,17 +215,19 @@ end
         apparent_npq = 0.3, qp = 0.6, ql = 0.4) isa PAMFluorescenceResult{Float64}
     names = fieldnames(CytochromeFluorescenceResult)
     values_ = (FluorescenceLit, false, ntuple(_ -> 0.5, length(names) - 2)...)
-    @test CytochromeFluorescenceResult(; NamedTuple{names}(values_)...) isa CytochromeFluorescenceResult{Float64}
+    @test CytochromeFluorescenceResult(; NamedTuple{names}(values_)...) isa
+          CytochromeFluorescenceResult{Float64}
     exchange = (; net_assimilation = 1.0, electron_transport = 1.0, surface_co2 = 1.0,
         intercellular_co2 = 1.0, biochemical_co2 = 1.0, conductance = 1.0,
         diffusion_residual = 0.0)
     @test EquilibriumSolution(; exchange, stomatal_conductance = 1.0, co2_residual = 0.0,
         bracket_width = 0.0, iterations = 1, status = EquilibriumStomataClosed) isa
-        EquilibriumSolution{Float64}
+          EquilibriumSolution{Float64}
 end
 
 # Specialize on the function and every argument type (Julia 1.10 does not for a plain vararg).
-closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @allocated f(args...))
+closed_path_allocations(f::F, args::Vararg{Any, N}) where {F, N} =
+    (f(args...); @allocated f(args...))
 
 @testset "Closed-stomata paths: inferred and allocation-free, floats and duals" begin
     for FT in (Float32, Float64)
@@ -208,12 +236,17 @@ closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @a
         bb = c.leaf.stomata.target
         d0 = SteadyStateStomata(BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole))
         shut = SteadyStateStomata(BallBerry{FT}(0.0, 1.0, bb.micromole_to_mole))
-        scaled0 = SteadyStateStomata(ScaledStomatalTarget(BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole), zero(FT)))
+        scaled0 = SteadyStateStomata(ScaledStomatalTarget(
+            BallBerry{FT}(0.0, bb.slope, bb.micromole_to_mole), zero(FT),
+        ))
         scaled_half = SteadyStateStomata(ScaledStomatalTarget(bb, FT(0.5)))
         w = WaterVaporDiffusion(FT(1.4))
-        for g in (c.gas, LeafPhotosynthesis.GasExchangeEnvironment(c.gas.temperature,
+        for g in (
+            c.gas,
+            LeafPhotosynthesis.GasExchangeEnvironment(c.gas.temperature,
                 ForwardDiff.Dual{:t}(c.gas.absorbed_par, one(FT)), c.gas.ambient_co2, c.gas.oxygen,
-                c.gas.pressure, c.gas.relative_humidity, c.gas.vpd))
+                c.gas.pressure, c.gas.relative_humidity, c.gas.vpd),
+        )
             closed = StomatalState(zero(typeof(g.absorbed_par)))
             calls = (
                 (gas_exchange, (p, g, closed, d)),
@@ -222,7 +255,10 @@ closed_path_allocations(f::F, args::Vararg{Any,N}) where {F,N} = (f(args...); @a
                 (equilibrium_gas_exchange, (p, d0, g, d, PrescribedLeafHumidity(), solver)),
                 (equilibrium_gas_exchange, (p, shut, g, d, PrescribedLeafHumidity(), solver)),
                 (equilibrium_gas_exchange, (p, scaled0, g, d, PrescribedLeafHumidity(), solver)),
-                (equilibrium_gas_exchange, (p, scaled_half, g, d, PrescribedLeafHumidity(), solver)),
+                (
+                    equilibrium_gas_exchange,
+                    (p, scaled_half, g, d, PrescribedLeafHumidity(), solver),
+                ),
                 (transpiration_sensitivity, (w, closed, g.vpd, g.pressure)),
             )
             for (f, args) in calls

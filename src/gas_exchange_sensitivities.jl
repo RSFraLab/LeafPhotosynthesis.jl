@@ -39,11 +39,15 @@ limit, with ``∂g/∂g_{sw} → u / (r P)``.
     conductance = x.conductance
     conversion = d.mole_to_micromole / env.pressure
     supply_slope = conductance * conversion
-    dg_dgs = stomatal_conductance_share(d, state.conductance, conductance)^2 * d.diffusivity_ratio * conversion
+    dg_dgs =
+        stomatal_conductance_share(d, state.conductance, conductance)^2 * d.diffusivity_ratio *
+        conversion
     dco2_dgs = dg_dgs * (env.ambient_co2 - co2) / (slope + supply_slope)
-    valid = valid_co2 && valid_excitation(excitation, env.absorbed_par) &&
+    valid =
+        valid_co2 && valid_excitation(excitation, env.absorbed_par) &&
         isfinite(co2) && valid_diffusion(d) && valid_exchange_inputs(env, state, supply_slope) &&
-        valid_biochemistry(p, r) && reused_exchange_matches(x, net, r.respiration, co2_conductance(d, state.conductance))
+        valid_biochemistry(p, r) &&
+        reused_exchange_matches(x, net, r.respiration, co2_conductance(d, state.conductance))
     return checked_result(valid, (; dco2_dgs, dnet_assimilation_dgs = slope * dco2_dgs))
 end
 
@@ -60,7 +64,7 @@ end
     a, a_ex = exchange.net_assimilation, net
     g, g_ex = conductance, exchange.conductance
     return is_at_most(abs(a - a_ex), tolerance * (abs(a) + abs(a_ex) + abs(respiration))) &&
-        is_at_most(abs(g - g_ex), tolerance * (abs(g) + abs(g_ex)))
+           is_at_most(abs(g - g_ex), tolerance * (abs(g) + abs(g_ex)))
 end
 
 """
@@ -89,10 +93,14 @@ positive boundary conductance (`Inf` allowed), positive finite pressure and fini
     conductance = is_zero(gs) ? gs * share : inv(inv(d.boundary_water) + inv(gs))
     ratio = is_zero(gs) ? share : conductance / gs
     gradient = leaf_to_air_vpd / pressure
-    valid = is_nonnegative(gs) && is_positive_or_inf(d.boundary_water) &&
+    valid =
+        is_nonnegative(gs) && is_positive_or_inf(d.boundary_water) &&
         is_positive(pressure) && is_finite(leaf_to_air_vpd)
-    return checked_result(valid, (;
-        transpiration = conductance * gradient,
-        dtranspiration_dgs = ratio^2 * gradient,
-    ))
+    return checked_result(
+        valid,
+        (;
+            transpiration = conductance * gradient,
+            dtranspiration_dgs = ratio^2 * gradient,
+        ),
+    )
 end

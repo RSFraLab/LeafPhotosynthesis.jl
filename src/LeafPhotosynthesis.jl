@@ -23,8 +23,10 @@ export LeafModel, C3Photosynthesis, CytochromePhotosynthesis,
 export LeafEnvironment, GasExchangeEnvironment, StomatalState,
     BroadbandExcitation, PrescribedPSIIExcitation, PrescribedDualExcitation
 
-export BallBerry, Medlyn, ScaledStomatalTarget, SteadyStateStomata, PrognosticStomata, NoStomatalDynamics,
-    SeriesDiffusion, WaterVaporDiffusion, PrescribedLeafHumidity, CoreOxygenExchange, NoOxygenExchange,
+export BallBerry, Medlyn, ScaledStomatalTarget, SteadyStateStomata, PrognosticStomata,
+    NoStomatalDynamics,
+    SeriesDiffusion, WaterVaporDiffusion, PrescribedLeafHumidity, CoreOxygenExchange,
+    NoOxygenExchange,
     EquilibriumSolver, Bisection, SafeguardedNewton
 
 export NoFluorescence, RateCompetitionFluorescence, ConstantQuenching, SaturationQuenching,

@@ -39,7 +39,7 @@ struct LinearTestQuenching{FT} <: AbstractQuenching{FT}
 end
 LeafPhotosynthesis.quenching_rate(q::LinearTestQuenching, x) = q.slope*x
 LeafPhotosynthesis.fluorescence_low_light_yield(
-    p::RateCompetitionFluorescence{FT,<:LinearTestQuenching},
+    p::RateCompetitionFluorescence{FT, <:LinearTestQuenching},
 ) where {FT} = maximum_photochemical_yield(p)
 
 function with_quenching(model, quenching; tolerance = model.yield_tolerance)
@@ -58,7 +58,7 @@ end
         p=case.leaf.photosynthesis
         e, v=case.settings["experiment"], case.settings["validation"]
         key=FT===Float32 ? "float32" : "float64"
-        rtol, atol=FT(v[key*"_relative_tolerance"]), FT(v[key*"_flux_absolute_tolerance"])
+        rtol, atol=FT(v[key * "_relative_tolerance"]), FT(v[key * "_flux_absolute_tolerance"])
         @test isbitstype(typeof(case.regulated))
         @test case.regulated.yield_tolerance == FT(8)*eps(FT)
         @test validate_fluorescence_coupling(case.regulated, p.electron_transport) ===
@@ -146,8 +146,12 @@ end
                 @test result.boundary_roundoff == (phi>phi0)
             end
             rejected=nextfloat(phi0+model.yield_tolerance)
-            @test fluorescence(model, PSIIFluxInputs(one(FT), rejected)).status===FluorescenceIncompatibleRates
-            @test fluorescence(model, PSIIFluxInputs(one(FT), one(FT))).status===FluorescenceIncompatibleRates
+            @test fluorescence(
+                model, PSIIFluxInputs(one(FT), rejected),
+            ).status===FluorescenceIncompatibleRates
+            @test fluorescence(
+                model, PSIIFluxInputs(one(FT), one(FT)),
+            ).status===FluorescenceIncompatibleRates
             for inputs in (
                 PSIIFluxInputs(-one(FT), zero(FT)),
                 PSIIFluxInputs(one(FT), -one(FT)),
@@ -184,7 +188,9 @@ end
             case.regulated,
             SaturationQuenching(FT(1000), one(FT), one(FT)),
         )
-        @test fluorescence(saturated, PSIIFluxInputs(one(FT), one(FT)/FT(2))).status===FluorescenceIncompatibleRates
+        @test fluorescence(
+            saturated, PSIIFluxInputs(one(FT), one(FT)/FT(2)),
+        ).status===FluorescenceIncompatibleRates
         # Simultaneously rescale every rate, preserving all yields and photons.
         scale=FT(7)
         q=case.regulated.quenching
@@ -236,7 +242,9 @@ end
             yield_tolerance = zero(FT),
         )
         invalid_site=LeafEnvironment(zero(FT), one(FT), one(FT), one(FT))
-        @test fluorescence(case.regulated, fluorescence_inputs(p, invalid_site)).status===FluorescenceInvalidInput
+        @test fluorescence(
+            case.regulated, fluorescence_inputs(p, invalid_site),
+        ).status===FluorescenceInvalidInput
         @test_throws MethodError fluorescence_inputs(
             p,
             GasExchangeEnvironment(

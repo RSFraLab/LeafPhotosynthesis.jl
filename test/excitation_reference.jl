@@ -64,8 +64,8 @@ function excitation_equilibrium_reference(p, target, env, d, q2; fixed_gs = noth
                  BigFloat(target.slope)*BigFloat(env.relative_humidity) :
                  ratio*(
                 1+BigFloat(target.slope)/sqrt(
-                    max(BigFloat(env.vpd), BigFloat(target.vpd_floor)),
-                )
+                max(BigFloat(env.vpd), BigFloat(target.vpd_floor)),
+            )
             )
             gs+=gain*assimilation*BigFloat(target.micromole_to_mole)*pressure/cs
         end
@@ -73,7 +73,7 @@ function excitation_equilibrium_reference(p, target, env, d, q2; fixed_gs = noth
     end
     lo=BigFloat(0)
     hi=ca+max(-demand(lo).net, 0)*pressure/conversion*(rb+ratio/g0+rm)
-    for _ = 1:240
+    for _ in 1:240
         mid=(lo+hi)/2
         residual(mid)>0 ? (lo=mid) : (hi=mid)
     end

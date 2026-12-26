@@ -9,23 +9,31 @@ rate co-limitation model `limitation`.
 Leaf absorptance belongs to optics and is not included in `psii_fraction`.
 Throws `ArgumentError` if `psii_fraction` or `psii_yield` is outside `[0, 1]`.
 """
-Base.@kwdef struct ElectronTransportParameters{FT<:Real,L<:AbstractColimitation} <: AbstractLeafScalar
+Base.@kwdef struct ElectronTransportParameters{
+    FT <: Real, L <: AbstractColimitation,
+} <: AbstractLeafScalar
     psii_fraction::FT
     psii_yield::FT
     limitation::L
-    function ElectronTransportParameters{FT,L}(
-        fields::Vararg{Any,3},
-    ) where {FT<:Real,L<:AbstractColimitation}
-        p = new{FT,L}(continuous_fields(FT, ElectronTransportParameters{FT,L}, fields)...)
+    function ElectronTransportParameters{FT, L}(
+        fields::Vararg{Any, 3},
+    ) where {FT <: Real, L <: AbstractColimitation}
+        p = new{FT, L}(continuous_fields(FT, ElectronTransportParameters{FT, L}, fields)...)
         is_fraction(p.psii_fraction) || throw(ArgumentError("invalid PSII fraction"))
         is_fraction(p.psii_yield) || throw(ArgumentError("invalid PSII yield"))
         return p
     end
 end
-ElectronTransportParameters(psii_fraction::Real, psii_yield::Real, limitation::AbstractColimitation) =
+ElectronTransportParameters(
+    psii_fraction::Real, psii_yield::Real, limitation::AbstractColimitation,
+) =
     ElectronTransportParameters{
-        scalar_type(ElectronTransportParameters, psii_fraction, psii_yield),typeof(limitation),
-    }(psii_fraction, psii_yield, limitation)
+        scalar_type(ElectronTransportParameters, psii_fraction, psii_yield), typeof(limitation),
+    }(
+        psii_fraction,
+        psii_yield,
+        limitation,
+    )
 
 """
     electron_transport(parameters, absorbed_par, jmax, excitation=BroadbandExcitation())
@@ -54,7 +62,7 @@ end
 # Photon flux a prescribed excitation delivers to PSII.
 @inline psii_photons(x::PrescribedPSIIExcitation) = x.photons
 @inline psii_photons(x::PrescribedDualExcitation) = x.psii_photons
-const PrescribedExcitation = Union{PrescribedPSIIExcitation,PrescribedDualExcitation}
+const PrescribedExcitation = Union{PrescribedPSIIExcitation, PrescribedDualExcitation}
 
 @inline function electron_transport(
     p::ElectronTransportParameters,

@@ -4,7 +4,7 @@ isdefined(@__MODULE__, :read_bonan_parameters) || include(joinpath(@__DIR__, "re
 isdefined(@__MODULE__, :write_tables) || include(joinpath(@__DIR__, "write_tables.jl"))
 isdefined(@__MODULE__, :setup_flexas_2002) || include(joinpath(@__DIR__, "flexas_2002.jl"))
 
-function setup_gu_2019(::Type{FT}) where {FT<:AbstractFloat}
+function setup_gu_2019(::Type{FT}) where {FT <: AbstractFloat}
     settings = read_bonan_parameters(FT, joinpath(@__DIR__, "..", "parameters", "gu_2019.toml"))
     key = FT === Float32 ? "float32" : "float64"
     yield_tol = settings["validation"][key * "_yield_tolerance"]
@@ -22,7 +22,8 @@ function setup_gu_2019(::Type{FT}) where {FT<:AbstractFloat}
     host_lake = LakeModelFluorescence(;
         maximum_photochemical_yield = psii_maximum_photochemical_yield(flexas.fl_cyto),
         heat_to_fluorescence_ratio =
-            (psii["constitutive_heat_rate"] + psii["sustained_quenching_rate"]) / psii["fluorescence_rate"],
+        (psii["constitutive_heat_rate"] + psii["sustained_quenching_rate"]) /
+        psii["fluorescence_rate"],
         yield_tolerance = yield_tol,
     )
     # The lake relations applied to PAM quantities as measured: with Fo' from Oxborough &
@@ -38,7 +39,7 @@ end
 
 # Piecewise-linear q_L(PAR) through the digitized Fig. 1c points, from the dark value at
 # PAR = 0 and held at the last point beyond it.
-function measured_open_fraction(settings, par::FT) where {FT<:AbstractFloat}
+function measured_open_fraction(settings, par::FT) where {FT <: AbstractFloat}
     dig = settings["digitized_figure1c"]
     xs, ys = FT.(dig["par"]), FT.(dig["open_fraction"])
     par <= zero(FT) && return dig["dark_open_fraction"]
@@ -49,7 +50,9 @@ function measured_open_fraction(settings, par::FT) where {FT<:AbstractFloat}
 end
 
 fs_over_fo(model, result) =
-    result.fluorescence_yield / lake_model_yields(model, one(result.fluorescence_yield), zero(result.fluorescence_yield)).fluorescence_yield
+    result.fluorescence_yield / lake_model_yields(
+        model, one(result.fluorescence_yield), zero(result.fluorescence_yield),
+    ).fluorescence_yield
 
 # Leaf, environment, stomatal state and diffusion with which the package's `gas_exchange`
 # solves Gu et al. (2019), Eq. 24 at r_ch = 0 for a prescribed electron flow: the
@@ -57,7 +60,7 @@ fs_over_fo(model, result) =
 # (r_sb) and the wall resistance r_wp [Pa m^2 s micromol^-1].
 function prescribed_electron_flow_exchange(
     lake::LakeModelFluorescence{FT}, electron_flow::FT, boundary_stomatal_resistance::FT, settings,
-) where {FT<:AbstractFloat}
+) where {FT <: AbstractFloat}
     f2, host = settings["figure2"], settings["figure2_host"]
     photosynthesis = C3Photosynthesis(;
         temperature = C3TemperatureResponse(;

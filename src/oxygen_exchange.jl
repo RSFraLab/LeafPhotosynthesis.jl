@@ -35,19 +35,19 @@ julia> res.net_release
 13.0
 ```
 """
-Base.@kwdef struct CoreOxygenExchange{FT<:Real} <: AbstractOxygenExchange
+Base.@kwdef struct CoreOxygenExchange{FT <: Real} <: AbstractOxygenExchange
     oxygen_per_oxygenation::FT
     co2_per_oxygenation::FT
     respiratory_quotient::FT
-    function CoreOxygenExchange{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function CoreOxygenExchange{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, CoreOxygenExchange{FT}, fields)...)
         is_nonnegative(p.oxygen_per_oxygenation) && is_positive(p.co2_per_oxygenation) &&
-            is_positive(p.respiratory_quotient) ||
+        is_positive(p.respiratory_quotient) ||
             throw(ArgumentError("CoreOxygenExchange requires finite oxygen_per_oxygenation ≥ 0, co2_per_oxygenation > 0 and respiratory_quotient > 0"))
         return p
     end
 end
-CoreOxygenExchange(fields::Vararg{Real,3}) =
+CoreOxygenExchange(fields::Vararg{Real, 3}) =
     CoreOxygenExchange{scalar_type(CoreOxygenExchange, fields...)}(fields...)
 
 """
@@ -59,14 +59,14 @@ s⁻¹] and mitochondrial CO₂ `respiration` [μmol CO₂ m⁻² leaf s⁻¹] f
 [`oxygen_exchange`](@ref), the turnover the coupled form takes from
 [`biochemical_turnover`](@ref).
 """
-Base.@kwdef struct OxygenFluxInputs{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct OxygenFluxInputs{FT <: Real} <: AbstractLeafScalar
     carboxylation::FT
     rubisco_oxygenation::FT
     respiration::FT
-    OxygenFluxInputs{FT}(fields::Vararg{Any,3}) where {FT<:Real} =
+    OxygenFluxInputs{FT}(fields::Vararg{Any, 3}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, OxygenFluxInputs{FT}, fields)...)
 end
-OxygenFluxInputs(fields::Vararg{Real,3}) =
+OxygenFluxInputs(fields::Vararg{Real, 3}) =
     OxygenFluxInputs{scalar_type(OxygenFluxInputs, fields...)}(fields...)
 
 """
@@ -122,7 +122,7 @@ end
 
 @inline function oxygen_exchange(
     p::CoreOxygenExchange,
-    model::AbstractC3Photosynthesis{L,SignedAssimilation},
+    model::AbstractC3Photosynthesis{L, SignedAssimilation},
     env::LeafEnvironment,
     excitation::AbstractExcitation = BroadbandExcitation(),
 ) where {L}

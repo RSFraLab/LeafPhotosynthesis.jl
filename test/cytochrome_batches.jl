@@ -68,11 +68,16 @@ function check_cytochrome_batches(to_device, synchronize)
         # 2. Mix valid dark, valid lit, boundary-roundoff, incompatible, and invalid inputs in one fluorescence kernel.
         phi1_max = psi_maximum_photochemical_yield(case.jb_connected)
         phi2_max = psii_maximum_photochemical_yield(case.jb_connected, FT(0.5))
-        mixed_inputs = vcat(cpu_inp, [
-            CoupledPhotosystemInputs(one(FT), one(FT), nextfloat(phi2_max), nextfloat(phi1_max), FT(0.5)),
-            CoupledPhotosystemInputs(one(FT), one(FT), one(FT), FT(0.5), FT(0.5)),
-            CoupledPhotosystemInputs(zero(FT), zero(FT), one(FT), zero(FT), one(FT)),
-        ])
+        mixed_inputs = vcat(
+            cpu_inp,
+            [
+                CoupledPhotosystemInputs(
+                    one(FT), one(FT), nextfloat(phi2_max), nextfloat(phi1_max), FT(0.5),
+                ),
+                CoupledPhotosystemInputs(one(FT), one(FT), one(FT), FT(0.5), FT(0.5)),
+                CoupledPhotosystemInputs(zero(FT), zero(FT), one(FT), zero(FT), one(FT)),
+            ],
+        )
         for fl_model in (case.jb_connected, case.jb_puddle)
             expected = fluorescence.(Ref(fl_model), mixed_inputs)
             actual = Array(fluorescence.(Ref(fl_model), to_device(mixed_inputs)))
@@ -92,7 +97,9 @@ function check_cytochrome_batches(to_device, synchronize)
             for (a, b) in zip(actual[perm], reordered)
                 @test isequal(a, b)
             end
-            @test isempty(Array(fluorescence.(Ref(fl_model), to_device(CoupledPhotosystemInputs{FT}[]))))
+            @test isempty(Array(fluorescence.(
+                Ref(fl_model), to_device(CoupledPhotosystemInputs{FT}[]),
+            )))
         end
 
         # 3. Gas exchange, SafeguardedNewton equilibrium, and sensitivities on device.
@@ -105,10 +112,16 @@ function check_cytochrome_batches(to_device, synchronize)
         state = StomatalState(FT(0.15))
         cpu_gx = gas_exchange.(Ref(leaf), gas_envs, Ref(state), Ref(case.diffusion))
         gpu_gx = Array(gas_exchange.(Ref(leaf), dev_gas, Ref(state), Ref(case.diffusion)))
-        cpu_eq = equilibrium_gas_exchange.(Ref(leaf), gas_envs, Ref(case.diffusion), PrescribedLeafHumidity(), Ref(case.solver))
-        gpu_eq = Array(equilibrium_gas_exchange.(Ref(leaf), dev_gas, Ref(case.diffusion), PrescribedLeafHumidity(), Ref(case.solver)))
+        cpu_eq = equilibrium_gas_exchange.(
+            Ref(leaf), gas_envs, Ref(case.diffusion), PrescribedLeafHumidity(), Ref(case.solver),
+        )
+        gpu_eq = Array(equilibrium_gas_exchange.(
+            Ref(leaf), dev_gas, Ref(case.diffusion), PrescribedLeafHumidity(), Ref(case.solver),
+        ))
         cpu_sens = assimilation_sensitivity.(Ref(photo), gas_envs, Ref(state), Ref(case.diffusion))
-        gpu_sens = Array(assimilation_sensitivity.(Ref(photo), dev_gas, Ref(state), Ref(case.diffusion)))
+        gpu_sens = Array(assimilation_sensitivity.(
+            Ref(photo), dev_gas, Ref(state), Ref(case.diffusion),
+        ))
         synchronize()
 
         for (a, b) in zip(cpu_gx, gpu_gx)
@@ -126,28 +139,47 @@ function check_cytochrome_batches(to_device, synchronize)
         end
 
         # 4. State-transition excitation + coupled fluorescence + PAM observation operator on device.
-        st_envs = vcat(environments, [
-            LeafEnvironment(zero(FT), FT(500), FT(28), O2), # invalid temperature -> NaN propagation
-            LeafEnvironment(T, -one(FT), FT(28), O2),       # negative PAR -> NaN propagation
-        ])
+        st_envs = vcat(
+            environments,
+            [
+                LeafEnvironment(zero(FT), FT(500), FT(28), O2), # invalid temperature -> NaN propagation
+                LeafEnvironment(T, -one(FT), FT(28), O2),       # negative PAR -> NaN propagation
+            ],
+        )
         dev_st_envs = to_device(st_envs)
         rule = StateTransitionRule{FT}()
         obs = PAMFluorescenceObserver(one(FT), FT(2))
         a2_d = FT(0.85) * dark_balanced_psii_partition(case.jb_connected, photo, T, FT(28), O2)
         a1_d = FT(0.85) - a2_d
 
-        cpu_beta = state_transition_partition.(Ref(rule), Ref(case.jb_connected), Ref(leaf), st_envs)
-        gpu_beta = Array(state_transition_partition.(Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs))
-        cpu_st_exc = state_transition_excitation.(Ref(rule), Ref(case.jb_connected), Ref(leaf), st_envs)
-        gpu_st_exc = Array(state_transition_excitation.(Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs))
-        dev_st_exc = state_transition_excitation.(Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs)
-        cpu_st_fl = fluorescence.(Ref(case.jb_connected), fluorescence_inputs.(Ref(photo), st_envs, cpu_st_exc))
-        dev_st_fl = fluorescence.(Ref(case.jb_connected), fluorescence_inputs.(Ref(photo), dev_st_envs, dev_st_exc))
+        cpu_beta = state_transition_partition.(
+            Ref(rule), Ref(case.jb_connected), Ref(leaf), st_envs,
+        )
+        gpu_beta = Array(state_transition_partition.(
+            Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs,
+        ))
+        cpu_st_exc = state_transition_excitation.(
+            Ref(rule), Ref(case.jb_connected), Ref(leaf), st_envs,
+        )
+        gpu_st_exc = Array(state_transition_excitation.(
+            Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs,
+        ))
+        dev_st_exc = state_transition_excitation.(
+            Ref(rule), Ref(case.jb_connected), Ref(leaf), dev_st_envs,
+        )
+        cpu_st_fl = fluorescence.(
+            Ref(case.jb_connected), fluorescence_inputs.(Ref(photo), st_envs, cpu_st_exc),
+        )
+        dev_st_fl = fluorescence.(
+            Ref(case.jb_connected), fluorescence_inputs.(Ref(photo), dev_st_envs, dev_st_exc),
+        )
         gpu_st_fl = Array(dev_st_fl)
 
         a2_vec = [isfinite(b) ? FT(0.85) * b : FT(NaN) for b in cpu_beta]
         a1_vec = [isfinite(b) ? FT(0.85) * (one(FT) - b) : FT(NaN) for b in cpu_beta]
-        cpu_pam = pam_fluorescence.(Ref(obs), Ref(case.jb_connected), cpu_st_fl, a2_vec, a1_vec, a2_d, a1_d)
+        cpu_pam = pam_fluorescence.(
+            Ref(obs), Ref(case.jb_connected), cpu_st_fl, a2_vec, a1_vec, a2_d, a1_d,
+        )
         gpu_pam = Array(pam_fluorescence.(Ref(obs), Ref(case.jb_connected), dev_st_fl,
             to_device(a2_vec), to_device(a1_vec), a2_d, a1_d))
         synchronize()
@@ -157,7 +189,8 @@ function check_cytochrome_batches(to_device, synchronize)
             @test isnan(ab) ? isnan(bb) : isapprox(ab, bb; rtol, atol)
         end
         for (ae, be, env) in zip(cpu_st_exc, gpu_st_exc, st_envs)
-            @test isnan(ae.psii_photons) ? isnan(be.psii_photons) : isapprox(ae.psii_photons, be.psii_photons; rtol, atol)
+            @test isnan(ae.psii_photons) ? isnan(be.psii_photons) :
+                  isapprox(ae.psii_photons, be.psii_photons; rtol, atol)
             if isfinite(be.psii_photons)
                 @test be.psii_photons + be.psi_photons === env.absorbed_par
             end

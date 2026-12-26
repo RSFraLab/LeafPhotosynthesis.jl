@@ -19,7 +19,7 @@ leaf entry points [`photosynthesize`](@ref), [`biochemical_turnover`](@ref),
 once for this supertype. The methods through which they reach a subtype are internal, not
 an extension interface: a new electron-supply model is added inside the package.
 """
-abstract type AbstractC3Photosynthesis{L<:AbstractColimitation,C<:AbstractAssimilationSign} <:
+abstract type AbstractC3Photosynthesis{L <: AbstractColimitation, C <: AbstractAssimilationSign} <:
               AbstractPhotosynthesis end
 
 """
@@ -39,19 +39,19 @@ scratch buffers, or hidden empirical defaults. Components of different binary
 precisions are a `MethodError`.
 """
 Base.@kwdef struct C3Photosynthesis{
-    T<:AbstractLeafScalar,
-    E<:AbstractLeafScalar,
-    S<:AbstractLeafScalar,
-    L<:AbstractColimitation,
-    C<:AbstractAssimilationSign,
-} <: AbstractC3Photosynthesis{L,C}
+    T <: AbstractLeafScalar,
+    E <: AbstractLeafScalar,
+    S <: AbstractLeafScalar,
+    L <: AbstractColimitation,
+    C <: AbstractAssimilationSign,
+} <: AbstractC3Photosynthesis{L, C}
     temperature::T
     electron_transport::E
     stoichiometry::S
     limitation::L
     assimilation_sign::C
-    C3Photosynthesis{T,E,S,L,C}(fields::Vararg{Any,5}) where {T,E,S,L,C} =
-        new{T,E,S,L,C}(component_fields(C3Photosynthesis{T,E,S,L,C}, fields)...)
+    C3Photosynthesis{T, E, S, L, C}(fields::Vararg{Any, 5}) where {T, E, S, L, C} =
+        new{T, E, S, L, C}(component_fields(C3Photosynthesis{T, E, S, L, C}, fields)...)
 end
 C3Photosynthesis(
     temperature::AbstractLeafScalar,
@@ -59,8 +59,13 @@ C3Photosynthesis(
     stoichiometry::AbstractLeafScalar,
     limitation::AbstractColimitation,
     assimilation_sign::AbstractAssimilationSign,
-) = C3Photosynthesis{map(typeof, (temperature, electron_transport, stoichiometry, limitation,
-    assimilation_sign))...}(temperature, electron_transport, stoichiometry, limitation, assimilation_sign)
+) = C3Photosynthesis{map(
+    typeof,
+    (temperature, electron_transport, stoichiometry, limitation,
+        assimilation_sign),
+)...}(
+    temperature, electron_transport, stoichiometry, limitation, assimilation_sign,
+)
 
 """
     LeafEnvironment{FT}(; temperature, absorbed_par, biochemical_co2, oxygen)
@@ -71,15 +76,15 @@ and the biochemical-site CO₂ (`biochemical_co2`, `Cc`) and `oxygen` partial pr
 After a gas-exchange solve, build it with the result's `biochemical_co2`, never with the
 ambient CO₂ of a [`GasExchangeEnvironment`](@ref).
 """
-Base.@kwdef struct LeafEnvironment{FT<:Real} <: AbstractLeafScalar
+Base.@kwdef struct LeafEnvironment{FT <: Real} <: AbstractLeafScalar
     temperature::FT
     absorbed_par::FT
     biochemical_co2::FT
     oxygen::FT
-    LeafEnvironment{FT}(fields::Vararg{Any,4}) where {FT<:Real} =
+    LeafEnvironment{FT}(fields::Vararg{Any, 4}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, LeafEnvironment{FT}, fields)...)
 end
-LeafEnvironment(fields::Vararg{Real,4}) =
+LeafEnvironment(fields::Vararg{Real, 4}) =
     LeafEnvironment{scalar_type(LeafEnvironment, fields...)}(fields...)
 
 # Physical domain of a biochemical site: positive finite temperature [K] and finite,
@@ -87,7 +92,8 @@ LeafEnvironment(fields::Vararg{Real,4}) =
 # excitation by `valid_excitation`.
 @inline valid_site(temperature, co2, oxygen) =
     is_positive(temperature) && is_nonnegative(co2) && is_nonnegative(oxygen)
-@inline valid_site(env::LeafEnvironment) = valid_site(env.temperature, env.biochemical_co2, env.oxygen)
+@inline valid_site(env::LeafEnvironment) =
+    valid_site(env.temperature, env.biochemical_co2, env.oxygen)
 
 # Domain of a leaf entry point at prescribed biochemical-site gases.
 @inline valid_leaf(p, rates, env, excitation) =
@@ -176,7 +182,7 @@ give `NaN` in every field.
 end
 
 @inline function biochemical_turnover(
-    p::AbstractC3Photosynthesis{L,SignedAssimilation},
+    p::AbstractC3Photosynthesis{L, SignedAssimilation},
     env::LeafEnvironment,
     excitation::AbstractExcitation = BroadbandExcitation(),
 ) where {L}

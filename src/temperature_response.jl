@@ -35,20 +35,20 @@ julia> temperature_response(law, 298.15)
 60.0
 ```
 """
-Base.@kwdef struct Arrhenius{FT<:Real} <: AbstractTemperatureResponse
+Base.@kwdef struct Arrhenius{FT <: Real} <: AbstractTemperatureResponse
     value_ref::FT
     activation_energy::FT
     temperature_ref::FT
     gas_constant::FT
-    function Arrhenius{FT}(fields::Vararg{Any,4}) where {FT<:Real}
+    function Arrhenius{FT}(fields::Vararg{Any, 4}) where {FT <: Real}
         a = new{FT}(continuous_fields(FT, Arrhenius{FT}, fields)...)
         is_finite(a.value_ref) && is_finite(a.activation_energy) &&
-            is_positive(a.temperature_ref) && is_positive(a.gas_constant) ||
+        is_positive(a.temperature_ref) && is_positive(a.gas_constant) ||
             throw(ArgumentError("Arrhenius requires finite value_ref and activation_energy and finite positive temperature_ref and gas_constant"))
         return a
     end
 end
-Arrhenius(fields::Vararg{Real,4}) =
+Arrhenius(fields::Vararg{Real, 4}) =
     Arrhenius{scalar_type(Arrhenius, fields...)}(fields...)
 
 """
@@ -62,18 +62,20 @@ inhibition normalized at `arrhenius.temperature_ref` (`T_ref` [K]):
 `deactivation_energy` (`H_d`) is in J mol⁻¹ and `entropy` (`ΔS`) is in J mol⁻¹ K⁻¹. Throws
 `ArgumentError` unless both are finite.
 """
-Base.@kwdef struct PeakedArrhenius{FT<:Real} <: AbstractTemperatureResponse
+Base.@kwdef struct PeakedArrhenius{FT <: Real} <: AbstractTemperatureResponse
     arrhenius::Arrhenius{FT}
     deactivation_energy::FT
     entropy::FT
-    function PeakedArrhenius{FT}(fields::Vararg{Any,3}) where {FT<:Real}
+    function PeakedArrhenius{FT}(fields::Vararg{Any, 3}) where {FT <: Real}
         p = new{FT}(continuous_fields(FT, PeakedArrhenius{FT}, fields)...)
         is_finite(p.deactivation_energy) && is_finite(p.entropy) ||
             throw(ArgumentError("PeakedArrhenius requires finite deactivation_energy and entropy"))
         return p
     end
 end
-function PeakedArrhenius(a::Arrhenius{FA}, deactivation_energy::Real, entropy::Real) where {FA<:Real}
+function PeakedArrhenius(
+    a::Arrhenius{FA}, deactivation_energy::Real, entropy::Real,
+) where {FA <: Real}
     FT = scalar_type(PeakedArrhenius, zero(FA), deactivation_energy, entropy)
     arrhenius = Arrhenius{FT}(a.value_ref, a.activation_energy, a.temperature_ref, a.gas_constant)
     return PeakedArrhenius{FT}(arrhenius, deactivation_energy, entropy)
@@ -101,15 +103,15 @@ julia> temperature_response(r, 303.15)
 0.75
 ```
 """
-Base.@kwdef struct ConstantResponse{FT<:Real} <: AbstractTemperatureResponse
+Base.@kwdef struct ConstantResponse{FT <: Real} <: AbstractTemperatureResponse
     value::FT
-    function ConstantResponse{FT}(fields::Vararg{Any,1}) where {FT<:Real}
+    function ConstantResponse{FT}(fields::Vararg{Any, 1}) where {FT <: Real}
         r = new{FT}(continuous_fields(FT, ConstantResponse{FT}, fields)...)
         isfinite(r.value) || throw(ArgumentError("ConstantResponse value must be finite"))
         return r
     end
 end
-ConstantResponse(fields::Vararg{Real,1}) =
+ConstantResponse(fields::Vararg{Real, 1}) =
     ConstantResponse{scalar_type(ConstantResponse, fields...)}(fields...)
 
 """
@@ -143,9 +145,11 @@ end
                (inv(a.temperature_ref) - inv(temperature))
     # Factor 1 + exp(z) = exp(m) * (1 + exp(neg)) with neg <= 0 so both branches
     # evaluate the same smooth function without overflow or log1p calls.
-    m_ref, neg_ref = is_at_most(zero(inhibition_ref), inhibition_ref) ?
+    m_ref, neg_ref =
+        is_at_most(zero(inhibition_ref), inhibition_ref) ?
         (inhibition_ref, -inhibition_ref) : (zero(inhibition_ref), inhibition_ref)
-    m_leaf, neg_leaf = is_at_most(zero(inhibition), inhibition) ?
+    m_leaf, neg_leaf =
+        is_at_most(zero(inhibition), inhibition) ?
         (inhibition, -inhibition) : (zero(inhibition), inhibition)
     num = one(neg_ref) + exp(neg_ref)
     den = one(neg_leaf) + exp(neg_leaf)

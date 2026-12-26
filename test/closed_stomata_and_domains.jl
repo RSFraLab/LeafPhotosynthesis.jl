@@ -22,11 +22,15 @@ with_light(env, par) = GasExchangeEnvironment(env.temperature, par, env.ambient_
         r = biochemical_rates(photo.temperature, env.temperature, env.oxygen)
         jlight = electron_transport(photo.electron_transport, env.absorbed_par, r.jmax)
         s = photo.stoichiometry
-        big_gamma(m, k) = (big(m) * big(r.gamma_star) + big(r.respiration) * big(k)) /
+        big_gamma(m, k) =
+            (big(m) * big(r.gamma_star) + big(r.respiration) * big(k)) /
             (big(m) - big(r.respiration))
         km = big(r.kc) * (1 + big(env.oxygen) / big(r.ko))
         gamma = max(big_gamma(r.vcmax, km),
-            big_gamma(big(jlight) / big(s.electrons_per_carboxylation), big(s.oxygenation_cost) * big(r.gamma_star)))
+            big_gamma(
+                big(jlight) / big(s.electrons_per_carboxylation),
+                big(s.oxygenation_cost) * big(r.gamma_star),
+            ))
         @test isapprox(closed.biochemical_co2, FT(gamma); rtol = 64eps(FT))
         @test abs(closed.net_assimilation) <= 64eps(FT) * r.vcmax
         @test closed.conductance == zero(FT)
@@ -47,7 +51,9 @@ with_light(env, par) = GasExchangeEnvironment(env.temperature, par, env.ambient_
         @test all(x -> x isa FT && isfinite(x), values(sens0))
         sens_small = assimilation_sensitivity(photo, env, StomatalState(FT(1e-6)), d)
         @test isapprox(sens0.dco2_dgs, sens_small.dco2_dgs; rtol = FT(1e-3))
-        @test isapprox(sens0.dnet_assimilation_dgs, sens_small.dnet_assimilation_dgs; rtol = FT(1e-3))
+        @test isapprox(
+            sens0.dnet_assimilation_dgs, sens_small.dnet_assimilation_dgs; rtol = FT(1e-3),
+        )
         # Tendencies at closed stomata in light: opening toward a finite target.
         t = leaf_tendencies(c.leaf, env, StomatalState(zero(FT)), d)
         @test isfinite(t.conductance_target) && t.conductance_tendency > zero(FT)
@@ -72,14 +78,19 @@ end
         )
         for d in invalid
             g = gas_exchange(c.photo, c.env, state, d)
-            @test all(isnan, values(carbon_fluxes(g))) && isnan(g.surface_co2) && isnan(g.conductance)
+            @test all(isnan, values(carbon_fluxes(g))) && isnan(g.surface_co2) &&
+                  isnan(g.conductance)
             @test all(isnan, values(assimilation_sensitivity(c.photo, c.env, state, d)))
-            @test equilibrium_gas_exchange(c.photo, steady, c.env, d, PrescribedLeafHumidity(), c.solver).status ==
-                EquilibriumInvalidInput
+            @test equilibrium_gas_exchange(
+                c.photo, steady, c.env, d, PrescribedLeafHumidity(), c.solver,
+            ).status ==
+                  EquilibriumInvalidInput
         end
         open_path = SeriesDiffusion{FT}(Inf, Inf, d0.diffusivity_ratio, d0.mole_to_micromole)
         @test isfinite(gas_exchange(c.photo, c.env, state, open_path).net_assimilation)
-        @test is_valid(equilibrium_gas_exchange(c.photo, steady, c.env, open_path, PrescribedLeafHumidity(), c.solver))
+        @test is_valid(equilibrium_gas_exchange(
+            c.photo, steady, c.env, open_path, PrescribedLeafHumidity(), c.solver,
+        ))
     end
 end
 
@@ -106,10 +117,14 @@ end
             StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, NaN),
             StomatalDrivers{FT}(-1.0, 30.0, 101325.0, 0.6, Inf),
         )
-        for (target, invalid, ignored) in ((bb, bad_humidity, bad_vpd), (medlyn, bad_vpd, bad_humidity))
+        for (target, invalid, ignored) in (
+            (bb, bad_humidity, bad_vpd), (medlyn, bad_vpd, bad_humidity),
+        )
             @test isfinite(target_conductance(target, ok, d))
-            @test target_conductance(target, StomatalDrivers{FT}(-1.0, 30.0, 101325.0, 0.6, 1200.0), d) ==
-                target.minimum_conductance
+            @test target_conductance(
+                target, StomatalDrivers{FT}(-1.0, 30.0, 101325.0, 0.6, 1200.0), d,
+            ) ==
+                  target.minimum_conductance
             for drivers in (bad..., invalid...)
                 @test isnan(target_conductance(target, drivers, d))
             end
@@ -121,7 +136,9 @@ end
                 @test isnan(stomatal_tendency(c.leaf.stomata, StomatalState(FT(0.1)), drivers, d))
             end
             for drivers in bad_vpd
-                @test isfinite(stomatal_tendency(c.leaf.stomata, StomatalState(FT(0.1)), drivers, d))
+                @test isfinite(stomatal_tendency(
+                    c.leaf.stomata, StomatalState(FT(0.1)), drivers, d,
+                ))
             end
         end
         @test isnan(stomatal_tendency(c.leaf.stomata, StomatalState(FT(-0.1)), ok, d))
@@ -129,10 +146,22 @@ end
         @test isfinite(stomatal_tendency(c.leaf.stomata, StomatalState(zero(FT)), ok, d))
         # An invalid exchange no longer relaxes stomata toward g0.
         for env in (
-            GasExchangeEnvironment{FT}(0.0, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen, c.env.pressure, 0.6, 1200.0),
-            GasExchangeEnvironment{FT}(c.env.temperature, -1.0, c.env.ambient_co2, c.env.oxygen, c.env.pressure, 0.6, 1200.0),
-            GasExchangeEnvironment{FT}(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen, -1.0, 0.6, 1200.0),
-            GasExchangeEnvironment{FT}(c.env.temperature, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen, c.env.pressure, 1.5, 1200.0),
+            GasExchangeEnvironment{FT}(
+                0.0, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen, c.env.pressure, 0.6,
+                1200.0,
+            ),
+            GasExchangeEnvironment{FT}(
+                c.env.temperature, -1.0, c.env.ambient_co2, c.env.oxygen, c.env.pressure, 0.6,
+                1200.0,
+            ),
+            GasExchangeEnvironment{FT}(
+                c.env.temperature, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen, -1.0, 0.6,
+                1200.0,
+            ),
+            GasExchangeEnvironment{FT}(
+                c.env.temperature, c.env.absorbed_par, c.env.ambient_co2, c.env.oxygen,
+                c.env.pressure, 1.5, 1200.0,
+            ),
         )
             t = leaf_tendencies(c.leaf, env, StomatalState(FT(0.2)), c.diffusion)
             @test isnan(t.conductance_target) && isnan(t.conductance_tendency)

@@ -12,10 +12,10 @@ the PSII absorbed-photon fraction `β = Q₂ / Q_abs` that balances linear and
 cyclic electron transport at `K_N = 0`, freezing `β` at its light-saturation
 crossover value `β_sat` above `J_P700,j ≥ J_P700,c`.
 """
-struct StateTransitionRule{FT<:Real} <: AbstractLeafScalar
+struct StateTransitionRule{FT <: Real} <: AbstractLeafScalar
     minimum_psii_fraction::FT
     maximum_psii_fraction::FT
-    function StateTransitionRule{FT}(fields::Vararg{Any,2}) where {FT<:Real}
+    function StateTransitionRule{FT}(fields::Vararg{Any, 2}) where {FT <: Real}
         r = new{FT}(continuous_fields(FT, StateTransitionRule{FT}, fields)...)
         lo, hi = r.minimum_psii_fraction, r.maximum_psii_fraction
         is_fraction(lo) && is_fraction(hi) && exceeds(hi, lo) ||
@@ -23,13 +23,13 @@ struct StateTransitionRule{FT<:Real} <: AbstractLeafScalar
         return r
     end
 end
-StateTransitionRule(fields::Vararg{Real,2}) =
+StateTransitionRule(fields::Vararg{Real, 2}) =
     StateTransitionRule{scalar_type(StateTransitionRule, fields...)}(fields...)
 
 StateTransitionRule{FT}(;
     minimum_psii_fraction::Real = zero(FT),
     maximum_psii_fraction::Real = one(FT),
-) where {FT<:Real} = StateTransitionRule{FT}(minimum_psii_fraction, maximum_psii_fraction)
+) where {FT <: Real} = StateTransitionRule{FT}(minimum_psii_fraction, maximum_psii_fraction)
 
 StateTransitionRule(; minimum_psii_fraction, maximum_psii_fraction) =
     StateTransitionRule(minimum_psii_fraction, maximum_psii_fraction)
@@ -61,7 +61,7 @@ co-limitation is a `MethodError`.
     temperature::FTT,
     co2::FTC,
     oxygen::FTO,
-) where {FTR<:Real,FTT<:Real,FTC<:Real,FTO<:Real}
+) where {FTR <: Real, FTT <: Real, FTC <: Real, FTO <: Real}
     require_compatible(dark_balanced_psii_partition, fl, p, temperature, co2, oxygen)
     rates = biochemical_rates(p.temperature, temperature, oxygen)
     phi1_max = psi_maximum_photochemical_yield(fl)
@@ -98,11 +98,20 @@ electron transport; another co-limitation is a `MethodError`.
     fl::CytochromeFluorescence{FTF},
     p::SerialCytochromePhotosynthesis,
     site::LeafEnvironment{FT},
-) where {FTR<:Real,FTF<:Real,FT<:Real}
+) where {FTR <: Real, FTF <: Real, FT <: Real}
     require_compatible(state_transition_partition, rule, fl, p, site)
     rates = biochemical_rates(p.temperature, site.temperature, site.oxygen)
     phi1_max = psi_maximum_photochemical_yield(fl)
-    valid = valid_partition_inputs(fl, p, rates, phi1_max, site.temperature, site.biochemical_co2, site.oxygen) &&
+    valid =
+        valid_partition_inputs(
+            fl,
+            p,
+            rates,
+            phi1_max,
+            site.temperature,
+            site.biochemical_co2,
+            site.oxygen,
+        ) &&
         is_nonnegative(site.absorbed_par)
     T = typeof(
         zero(FTR) + zero(FTF) + rates.vcmax + rates.vqmax + rates.gamma_star +
@@ -138,7 +147,8 @@ electron transport; another co-limitation is a `MethodError`.
         c_pos = w_v * m2
         rad2 = b_coef * b_coef + 4 * a_coef * c_pos
         disc = exceeds(rad2, zero(rad2)) ? sqrt(rad2) : zero(rad2)
-        is_at_most(zero(b_coef), b_coef) ? (2 * c_pos) / (b_coef + disc) : (-b_coef + disc) / (2 * a_coef)
+        is_at_most(zero(b_coef), b_coef) ? (2 * c_pos) / (b_coef + disc) :
+        (-b_coef + disc) / (2 * a_coef)
     end
     beta_opt = one(T) - alpha1_opt
 
@@ -146,7 +156,8 @@ electron transport; another co-limitation is a `MethodError`.
     c1, c2 = cytochrome_carbon_coefficients(rates, p.stoichiometry)
     km = site.biochemical_co2 + rates.kc * (one(T) + site.oxygen / rates.ko)
     j_psi_c = (rates.vcmax / km) * (c1 * site.biochemical_co2 + c2 * rates.gamma_star)
-    q2_sat = exceeds(rates.vqmax, zero(rates.vqmax)) ?
+    q2_sat =
+        exceeds(rates.vqmax, zero(rates.vqmax)) ?
         primal_max(rates.vqmax - j_psi_c, zero(T)) / rates.vqmax : zero(T)
     num_sat = m1 + q2_sat * mu
     beta_sat = num_sat / (num_sat + m2)
@@ -179,7 +190,7 @@ across all IEEE-754 binades.
     fl::CytochromeFluorescence{FTF},
     p::SerialCytochromePhotosynthesis,
     site::LeafEnvironment{FT},
-) where {FTR<:Real,FTF<:Real,FT<:Real}
+) where {FTR <: Real, FTF <: Real, FT <: Real}
     beta = state_transition_partition(rule, fl, p, site)
     T_q = typeof(beta * site.absorbed_par)
     q_abs = T_q(site.absorbed_par)

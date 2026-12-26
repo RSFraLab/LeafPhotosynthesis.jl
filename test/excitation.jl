@@ -10,7 +10,9 @@
         rates=biochemical_rates(p.temperature, env.temperature, env.oxygen)
         @test isconcretetype(LeafEnvironment{FT})
         @test isconcretetype(GasExchangeEnvironment{FT})
-        @test fieldnames(LeafEnvironment{FT})==(:temperature, :absorbed_par, :biochemical_co2, :oxygen)
+        @test fieldnames(LeafEnvironment{FT})==(
+            :temperature, :absorbed_par, :biochemical_co2, :oxygen,
+        )
         @test fieldnames(GasExchangeEnvironment{FT})==(
             :temperature,
             :absorbed_par,
@@ -35,7 +37,9 @@
             )
             excitation=PrescribedPSIIExcitation(fraction*light)
             @test @inferred valid_excitation(excitation, light)
-            @test (@inferred psii_excitation(p.electron_transport, light, excitation))===excitation.photons
+            @test (@inferred psii_excitation(
+                p.electron_transport, light, excitation,
+            ))===excitation.photons
             carbon=@inferred photosynthesize(case.leaf, site, excitation)
             turnover=@inferred biochemical_turnover(case.leaf, site, excitation)
             oxygen=@inferred oxygen_exchange(case.leaf, site, excitation)
@@ -82,7 +86,9 @@
                 case.leaf,
                 site,
             )
-            @test biochemical_turnover(case.leaf, site, BroadbandExcitation())==biochemical_turnover(
+            @test biochemical_turnover(
+                case.leaf, site, BroadbandExcitation(),
+            )==biochemical_turnover(
                 case.leaf,
                 site,
             )
@@ -104,19 +110,19 @@
         ) === electron_transport(p.electron_transport, env.absorbed_par, rates.jmax)
         @test isempty(
             photosynthesize.(
-                Ref(case.leaf),
-                LeafEnvironment{FT}[],
-                PrescribedPSIIExcitation{FT}[],
-            ),
+            Ref(case.leaf),
+            LeafEnvironment{FT}[],
+            PrescribedPSIIExcitation{FT}[],
+        ),
         )
         @test isconcretetype(
             eltype(
-                photosynthesize.(
-                    Ref(case.leaf),
-                    LeafEnvironment{FT}[],
-                    PrescribedPSIIExcitation{FT}[],
-                ),
-            ),
+            photosynthesize.(
+            Ref(case.leaf),
+            LeafEnvironment{FT}[],
+            PrescribedPSIIExcitation{FT}[],
+        ),
+        ),
         )
     end
 end
@@ -251,7 +257,9 @@ end
                 case.diffusion,
                 PrescribedLeafHumidity(), case.solver,
                 BroadbandExcitation(),
-            )==equilibrium_gas_exchange(case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver)
+            )==equilibrium_gas_exchange(
+                case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver,
+            )
             @test leaf_tendencies(
                 case.leaf,
                 env,
@@ -374,13 +382,13 @@ end
                 isnan,
                 values(
                     assimilation_sensitivity(
-                        p,
-                        env,
-                        case.state,
-                        case.diffusion,
-                        input,
-                        exchange,
-                    ),
+                    p,
+                    env,
+                    case.state,
+                    case.diffusion,
+                    input,
+                    exchange,
+                ),
                 ),
             )
             flux=@inferred fluorescence_inputs(p, site, input)
@@ -470,7 +478,9 @@ end
         @test !valid_excitation(PrescribedPSIIExcitation(extra.photons), env.absorbed_par)
         @test all(isfinite, values(photosynthesize(p, site, extra)))
         @test fluorescence_inputs(p, site, extra).psii_excitation===extra.photons
-        @test is_valid(equilibrium_gas_exchange(case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver, extra))
+        @test is_valid(equilibrium_gas_exchange(
+            case.steady, env, case.diffusion, PrescribedLeafHumidity(), case.solver, extra,
+        ))
         @test all(
             isfinite,
             values(assimilation_sensitivity(p, env, case.state, case.diffusion, extra)),
@@ -518,7 +528,9 @@ end
                         rtol,
                         atol,
                     )
-                    @test fluorescence_inputs(p, site, input).linear_electron_flow===turnover.linear_electron_flow
+                    @test fluorescence_inputs(
+                        p, site, input,
+                    ).linear_electron_flow===turnover.linear_electron_flow
                 else
                     @test_throws MethodError biochemical_turnover(p, site, input)
                 end

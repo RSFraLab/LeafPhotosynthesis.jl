@@ -1,24 +1,26 @@
 # Minimal standalone dual number to verify temperature AD propagation through ConstantResponse.
-struct CytoTestDual{T<:AbstractFloat} <: Real
+struct CytoTestDual{T <: AbstractFloat} <: Real
     v::T
     d::T
 end
-CytoTestDual(x::T) where {T<:AbstractFloat} = CytoTestDual{T}(x, zero(T))
-(::Type{CytoTestDual{T}})(x::Real) where {T<:AbstractFloat} = CytoTestDual{T}(T(x), zero(T))
-(::Type{CytoTestDual{T}})(x::CytoTestDual{T}) where {T<:AbstractFloat} = x
-Base.promote_rule(::Type{CytoTestDual{T}}, ::Type{S}) where {T<:AbstractFloat,S<:Real} =
+CytoTestDual(x::T) where {T <: AbstractFloat} = CytoTestDual{T}(x, zero(T))
+(::Type{CytoTestDual{T}})(x::Real) where {T <: AbstractFloat} = CytoTestDual{T}(T(x), zero(T))
+(::Type{CytoTestDual{T}})(x::CytoTestDual{T}) where {T <: AbstractFloat} = x
+Base.promote_rule(::Type{CytoTestDual{T}}, ::Type{S}) where {T <: AbstractFloat, S <: Real} =
     CytoTestDual{promote_type(T, S)}
-Base.zero(::Type{CytoTestDual{T}}) where {T<:AbstractFloat} = CytoTestDual(zero(T), zero(T))
+Base.zero(::Type{CytoTestDual{T}}) where {T <: AbstractFloat} = CytoTestDual(zero(T), zero(T))
 Base.zero(x::CytoTestDual) = zero(typeof(x))
-Base.one(::Type{CytoTestDual{T}}) where {T<:AbstractFloat} = CytoTestDual(one(T), zero(T))
+Base.one(::Type{CytoTestDual{T}}) where {T <: AbstractFloat} = CytoTestDual(one(T), zero(T))
 Base.one(x::CytoTestDual) = one(typeof(x))
 Base.isnan(x::CytoTestDual) = isnan(x.v) || isnan(x.d)
 Base.isfinite(x::CytoTestDual) = isfinite(x.v) && isfinite(x.d)
 Base.:+(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} = CytoTestDual(a.v + b.v, a.d + b.d)
 Base.:-(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} = CytoTestDual(a.v - b.v, a.d - b.d)
 Base.:-(a::CytoTestDual) = CytoTestDual(-a.v, -a.d)
-Base.:*(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} = CytoTestDual(a.v * b.v, a.d * b.v + a.v * b.d)
-Base.:/(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} = CytoTestDual(a.v / b.v, (a.d * b.v - a.v * b.d) / (b.v * b.v))
+Base.:*(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} =
+    CytoTestDual(a.v * b.v, a.d * b.v + a.v * b.d)
+Base.:/(a::CytoTestDual{T}, b::CytoTestDual{T}) where {T} =
+    CytoTestDual(a.v / b.v, (a.d * b.v - a.v * b.d) / (b.v * b.v))
 Base.inv(a::CytoTestDual) = CytoTestDual(inv(a.v), -a.d / (a.v * a.v))
 Base.abs(a::CytoTestDual) = a.v >= zero(a.v) ? a : -a
 Base.exp(a::CytoTestDual) = (ev = exp(a.v); CytoTestDual(ev, ev * a.d))
@@ -38,8 +40,9 @@ function cytochrome_oracle(photo::CytochromePhotosynthesis, fl::CytochromeFluore
     o2 = BigFloat(site.oxygen)
 
     eval_tr(p::ConstantResponse) = BigFloat(p.value)
-    eval_tr(p::Arrhenius) = BigFloat(p.value_ref) * exp(BigFloat(p.activation_energy) /
-        BigFloat(p.gas_constant) * (inv(BigFloat(p.temperature_ref)) - inv(T)))
+    eval_tr(p::Arrhenius) =
+        BigFloat(p.value_ref) * exp(BigFloat(p.activation_energy) /
+            BigFloat(p.gas_constant) * (inv(BigFloat(p.temperature_ref)) - inv(T)))
     function eval_tr(p::PeakedArrhenius)
         a = p.arrhenius
         r = BigFloat(a.gas_constant)
@@ -58,22 +61,26 @@ function cytochrome_oracle(photo::CytochromePhotosynthesis, fl::CytochromeFluore
     rd = eval_tr(tr.respiration)
     kc = eval_tr(tr.kc)
     ko = eval_tr(tr.ko)
-    gamma = tr.gamma_star isa OxygenScaledCompensationPoint ?
+    gamma =
+        tr.gamma_star isa OxygenScaledCompensationPoint ?
         eval_tr(tr.gamma_star.response) * (o2 / BigFloat(tr.gamma_star.reference_oxygen)) :
         eval_tr(tr.gamma_star)
     nl = eval_tr(tr.linear_atp_per_electron)
     nc = eval_tr(tr.cyclic_atp_per_electron)
 
     et = photo.electron_transport
-    q2_exc = excitation isa BroadbandExcitation ? BigFloat(et.psii_fraction) * par :
+    q2_exc =
+        excitation isa BroadbandExcitation ? BigFloat(et.psii_fraction) * par :
         BigFloat(excitation.psii_photons)
-    q1_exc = excitation isa BroadbandExcitation ? (big(1) - BigFloat(et.psii_fraction)) * par :
+    q1_exc =
+        excitation isa BroadbandExcitation ? (big(1) - BigFloat(et.psii_fraction)) * par :
         BigFloat(excitation.psi_photons)
 
     phi1_max_et = BigFloat(et.psi_maximum_yield)
     j1_light = phi1_max_et * q1_exc
     j1_avail = iszero(vqmax + j1_light) ? big(0) : (vqmax * j1_light) / (vqmax + j1_light)
-    q2_open = iszero(vqmax) ? (iszero(j1_light) && iszero(q2_exc) ? big(1) : big(0)) :
+    q2_open =
+        iszero(vqmax) ? (iszero(j1_light) && iszero(q2_exc) ? big(1) : big(0)) :
         big(1) - j1_avail / vqmax
 
     s = photo.stoichiometry
@@ -83,12 +90,14 @@ function cytochrome_oracle(photo::CytochromePhotosynthesis, fl::CytochromeFluore
     ag_st = BigFloat(s.atp_per_photorespiratory_co2)
 
     lef_cost = ec * co2 + eg * gamma
-    eta = iszero(lef_cost) ? (big(1) - nl / nc + (ac_st / ec) / nc) :
+    eta =
+        iszero(lef_cost) ? (big(1) - nl / nc + (ac_st / ec) / nc) :
         (big(1) - nl / nc + (ac_st * co2 + ag_st * gamma) / (lef_cost * nc))
     j2_avail = j1_avail / eta
 
     cap_c = vcmax / (co2 + kc * (big(1) + o2 / ko))
-    cap_j = iszero(lef_cost) ? j1_avail / ((big(1) - nl / nc) * ec + ac_st / nc) / big(0) :
+    cap_j =
+        iszero(lef_cost) ? j1_avail / ((big(1) - nl / nc) * ec + ac_st / nc) / big(0) :
         j2_avail / lef_cost
     if iszero(lef_cost)
         c1_bf = (big(1) - nl / nc) * ec + ac_st / nc
@@ -139,7 +148,8 @@ function cytochrome_oracle(photo::CytochromePhotosynthesis, fl::CytochromeFluore
     inv_one_minus_u2 = inv(big(1) - phi_u2)
     phi_f2 = (q2_open * (kf2 / s2) + (big(1) - q2_open) * (kf2 / s1)) * inv_one_minus_u2
     phi_d2 = (q2_open * (kd2 / s2) + (big(1) - q2_open) * (kd2 / s1)) * inv_one_minus_u2
-    phi_n2 = (q2_open * ((kns + kn) / s2) + (big(1) - q2_open) * ((kns + kn) / s1)) * inv_one_minus_u2
+    phi_n2 =
+        (q2_open * ((kns + kn) / s2) + (big(1) - q2_open) * ((kns + kn) / s1)) * inv_one_minus_u2
     npq = kn / (kf2 + kd2 + kns)
     total_quenching_ratio = (kn + kns) / (kf2 + kd2)
     f2_flux = q2_exc * phi_f2
@@ -164,7 +174,9 @@ function cytochrome_allocations(photo, fl, site, gas_env, state, diff, solver, l
            @allocated(fluorescence_inputs(photo, site)) +
            @allocated(fluorescence(fl, inputs)) +
            @allocated(gas_exchange(photo, gas_env, state, diff)) +
-           @allocated(equilibrium_gas_exchange(leaf, gas_env, diff, PrescribedLeafHumidity(), solver))
+           @allocated(equilibrium_gas_exchange(
+               leaf, gas_env, diff, PrescribedLeafHumidity(), solver,
+           ))
 end
 
 @testset "Cytochrome b6f photosynthesis and coupled PSII/PSI fluorescence" begin
@@ -188,7 +200,9 @@ end
         @test_throws ArgumentError ConstantResponse(FT(Inf))
         @test_throws MethodError ConstantResponse(1)
         @test_throws MethodError CytochromeCapacity(1, photo.temperature.vqmax.turnover_rate)
-        @test_throws ArgumentError CytochromeCapacity(FT(-0.1), photo.temperature.vqmax.turnover_rate)
+        @test_throws ArgumentError CytochromeCapacity(
+            FT(-0.1), photo.temperature.vqmax.turnover_rate,
+        )
         @test_throws ArgumentError CytochromeElectronParameters(;
             psii_fraction = zero(FT),
             psi_maximum_yield = photo.electron_transport.psi_maximum_yield,
@@ -209,12 +223,15 @@ end
 
         # Float32 exact cyclic deficit (0 ULP cancellation when a_c == eta_L * e_c at non-power-of-two eta_C).
         if FT === Float32
-            r_077 = CytochromeRates(FT(60), FT(195), FT(0.9), FT(40), FT(27000), FT(0), FT(0.75), FT(0.77))
+            r_077 = CytochromeRates(
+                FT(60), FT(195), FT(0.9), FT(40), FT(27000), FT(0), FT(0.75), FT(0.77),
+            )
             c1_077, c2_077 = cytochrome_carbon_coefficients(r_077, photo.stoichiometry)
             @test c1_077 === FT(4)
             @test c2_077 > FT(8)
             @test validate_fluorescence_coupling(case.jb_connected, photo.electron_transport,
-                photo.stoichiometry; linear_atp_per_electron = FT(0.75), cyclic_atp_per_electron = FT(0.77)) === nothing
+                photo.stoichiometry; linear_atp_per_electron = FT(0.75),
+                cyclic_atp_per_electron = FT(0.77)) === nothing
             turn_077 = biochemical_turnover(r_077, FT(1000), O2, FT(120), photo.stoichiometry,
                 MinimumLimitation(), SignedAssimilation())
             @test turn_077.cyclic_electron_flow === zero(FT)
@@ -283,10 +300,18 @@ end
         @test_throws ArgumentError minimum_psii_partition(case.jb_connected, photo.stoichiometry;
             linear_atp_per_electron = FT(0.85), cyclic_atp_per_electron = one(FT))
         @test isnan((@inferred photosynthesize(bad_cef_photo, probe_site)).net_assimilation)
-        @test isnan((@inferred biochemical_turnover(bad_cef_photo, probe_site)).cyclic_electron_flow)
-        @test isnan((@inferred oxygen_exchange(case.cyto_leaf.oxygen, bad_cef_photo, probe_site)).gross_production)
-        @test isnan((@inferred gas_exchange(bad_cef_photo, probe_gas, probe_state, case.diffusion)).biochemical_co2)
-        @test isnan((@inferred assimilation_sensitivity(bad_cef_photo, probe_gas, probe_state, case.diffusion)).dco2_dgs)
+        @test isnan((@inferred biochemical_turnover(
+            bad_cef_photo, probe_site,
+        )).cyclic_electron_flow)
+        @test isnan((@inferred oxygen_exchange(
+            case.cyto_leaf.oxygen, bad_cef_photo, probe_site,
+        )).gross_production)
+        @test isnan((@inferred gas_exchange(
+            bad_cef_photo, probe_gas, probe_state, case.diffusion,
+        )).biochemical_co2)
+        @test isnan((@inferred assimilation_sensitivity(
+            bad_cef_photo, probe_gas, probe_state, case.diffusion,
+        )).dco2_dgs)
         @test (@inferred equilibrium_gas_exchange(bad_cef_photo, case.cyto_leaf.stomata,
             probe_gas, case.diffusion, PrescribedLeafHumidity(), case.solver)).status === EquilibriumInvalidInput
 
@@ -313,7 +338,10 @@ end
 
             # Gross O2 comes strictly from water-splitting linear electron flow, not cyclic PSI flow.
             @test isapprox(o_out.gross_production, t_out.linear_electron_flow / FT(4); rtol, atol)
-            @test isapprox(t_out.linear_electron_flow + t_out.cyclic_electron_flow, t_out.psi_electron_flow; rtol, atol)
+            @test isapprox(
+                t_out.linear_electron_flow + t_out.cyclic_electron_flow, t_out.psi_electron_flow;
+                rtol, atol,
+            )
 
             for fl_model in (case.jb_connected, case.jb_puddle, sustained_fl)
                 # Note: sustained_fl has lower phi2_max(1), so low light at high Cc can exceed its quenched maximum.
@@ -325,8 +353,11 @@ end
                     @test res.psii_photon_flux === zero(FT)
                     @test res.psi_photon_flux === zero(FT)
                     @test res.total_photon_flux === zero(FT)
-                    @test all(isnan, (res.psii_fluorescence_yield, res.psi_fluorescence_yield,
-                        res.total_fluorescence_yield, res.psii_quenching_rate, res.npq))
+                    @test all(
+                        isnan,
+                        (res.psii_fluorescence_yield, res.psi_fluorescence_yield,
+                            res.total_fluorescence_yield, res.psii_quenching_rate, res.npq),
+                    )
                 elseif fl_model === sustained_fl && !is_valid(res)
                     @test res.status === FluorescenceIncompatibleRates
                 else
@@ -352,7 +383,9 @@ end
                     @test isapprox(res.psi_open_fraction, oracle.q1_open; rtol, atol)
                     @test isapprox(res.psii_quenching_rate, oracle.kn; rtol, atol)
                     @test isapprox(res.npq, oracle.npq; rtol, atol)
-                    @test isapprox(res.total_quenching_ratio, oracle.total_quenching_ratio; rtol, atol)
+                    @test isapprox(
+                        res.total_quenching_ratio, oracle.total_quenching_ratio; rtol, atol,
+                    )
                     @test isapprox(res.psii_photon_flux, oracle.f2_flux; rtol, atol)
                     @test isapprox(res.psi_photon_flux, oracle.f1_flux; rtol, atol)
                     @test isapprox(res.total_photon_flux, oracle.f_tot; rtol, atol)
@@ -380,42 +413,78 @@ end
         # 5. Analytical gas_exchange, Bisection vs SafeguardedNewton equilibrium, and BigFloat sensitivity FD check.
         ex = @inferred gas_exchange(case.cyto_leaf, gas_env, state, case.diffusion)
         @test abs(ex.diffusion_residual) <= atol
-        eq_newton = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver)
+        eq_newton = @inferred equilibrium_gas_exchange(
+            case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver,
+        )
         bisect_solver = EquilibriumSolver(;
             method = Bisection(),
             case.solver.co2_atol, case.solver.co2_rtol,
             case.solver.flux_atol, case.solver.flux_rtol,
             max_iterations = 120,
         )
-        eq_bisect = @inferred equilibrium_gas_exchange(case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), bisect_solver)
+        eq_bisect = @inferred equilibrium_gas_exchange(
+            case.cyto_leaf, gas_env, case.diffusion, PrescribedLeafHumidity(), bisect_solver,
+        )
         @test is_valid(eq_newton) && is_valid(eq_bisect)
-        tol_c = case.solver.co2_atol + case.solver.co2_rtol * max(abs(gas_env.ambient_co2), abs(eq_newton.exchange.biochemical_co2))
-        tol_a = case.solver.flux_atol + case.solver.flux_rtol * abs(eq_newton.exchange.net_assimilation)
-        @test isapprox(eq_newton.exchange.biochemical_co2, eq_bisect.exchange.biochemical_co2; atol = 8 * tol_c, rtol = 64 * eps(FT))
-        @test isapprox(eq_newton.exchange.net_assimilation, eq_bisect.exchange.net_assimilation; atol = 8 * tol_a, rtol = 64 * eps(FT))
+        tol_c =
+            case.solver.co2_atol +
+            case.solver.co2_rtol * max(
+                abs(gas_env.ambient_co2), abs(eq_newton.exchange.biochemical_co2),
+            )
+        tol_a =
+            case.solver.flux_atol + case.solver.flux_rtol * abs(eq_newton.exchange.net_assimilation)
+        @test isapprox(
+            eq_newton.exchange.biochemical_co2, eq_bisect.exchange.biochemical_co2;
+            atol = 8 * tol_c, rtol = 64 * eps(FT),
+        )
+        @test isapprox(
+            eq_newton.exchange.net_assimilation, eq_bisect.exchange.net_assimilation;
+            atol = 8 * tol_a, rtol = 64 * eps(FT),
+        )
 
         # Smooth carbon co-limitation (SerialLimitation & QuadraticLimitation) in equilibrium.
         for lim in (SerialLimitation(), QuadraticLimitation(FT(0.95)))
             smooth_photo = CytochromePhotosynthesis(;
                 photo.temperature, photo.electron_transport,
                 photo.stoichiometry, limitation = lim, photo.assimilation_sign)
-            s_newt = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver)
-            s_bis = equilibrium_gas_exchange(smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion, PrescribedLeafHumidity(), bisect_solver)
+            s_newt = equilibrium_gas_exchange(
+                smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion,
+                PrescribedLeafHumidity(), case.solver,
+            )
+            s_bis = equilibrium_gas_exchange(
+                smooth_photo, case.cyto_leaf.stomata, gas_env, case.diffusion,
+                PrescribedLeafHumidity(), bisect_solver,
+            )
             @test is_valid(s_newt) && is_valid(s_bis)
-            sc_tol = case.solver.co2_atol + case.solver.co2_rtol * max(abs(gas_env.ambient_co2), abs(s_newt.exchange.biochemical_co2))
-            @test isapprox(s_newt.exchange.biochemical_co2, s_bis.exchange.biochemical_co2; atol = 8 * sc_tol, rtol = 64 * eps(FT))
+            sc_tol =
+                case.solver.co2_atol +
+                case.solver.co2_rtol * max(
+                    abs(gas_env.ambient_co2), abs(s_newt.exchange.biochemical_co2),
+                )
+            @test isapprox(
+                s_newt.exchange.biochemical_co2, s_bis.exchange.biochemical_co2; atol = 8 * sc_tol,
+                rtol = 64 * eps(FT),
+            )
         end
 
         # Analytic assimilation_sensitivity vs 256-bit BigFloat central finite differences (including eta(Cc) derivative).
-        sens = @inferred assimilation_sensitivity(photo, gas_env, state, case.diffusion, BroadbandExcitation(), ex)
+        sens = @inferred assimilation_sensitivity(
+            photo, gas_env, state, case.diffusion, BroadbandExcitation(), ex,
+        )
         if FT === Float64
             bf_case = setup_cytochrome_stress(BigFloat)
             bf_env = GasExchangeEnvironment(BigFloat(T), BigFloat(800), BigFloat(41),
                 BigFloat(O2), BigFloat(101325), BigFloat(0.55), BigFloat(1500))
             gs0 = BigFloat(0.18)
             h = big"1e-18"
-            ex_hi = gas_exchange(bf_case.cyto_leaf.photosynthesis, bf_env, StomatalState(gs0 + h), bf_case.diffusion)
-            ex_lo = gas_exchange(bf_case.cyto_leaf.photosynthesis, bf_env, StomatalState(gs0 - h), bf_case.diffusion)
+            ex_hi = gas_exchange(
+                bf_case.cyto_leaf.photosynthesis, bf_env, StomatalState(gs0 + h),
+                bf_case.diffusion,
+            )
+            ex_lo = gas_exchange(
+                bf_case.cyto_leaf.photosynthesis, bf_env, StomatalState(gs0 - h),
+                bf_case.diffusion,
+            )
             fd_dco2 = (ex_hi.biochemical_co2 - ex_lo.biochemical_co2) / (2 * h)
             fd_da = (ex_hi.net_assimilation - ex_lo.net_assimilation) / (2 * h)
             @test isapprox(sens.dco2_dgs, Float64(fd_dco2); rtol = 1e-11)
@@ -452,7 +521,9 @@ end
                 cp_site = LeafEnvironment(T, FT(600), FT(28), o2_val)
                 cp_oracle = cytochrome_oracle(cp_photo, case.jb_connected, cp_site)
                 cp_c = @inferred photosynthesize(cp_photo, cp_site)
-                cp_fl = @inferred fluorescence(case.jb_connected, fluorescence_inputs(cp_photo, cp_site))
+                cp_fl = @inferred fluorescence(
+                    case.jb_connected, fluorescence_inputs(cp_photo, cp_site),
+                )
                 @test isapprox(cp_c.net_assimilation, FT(cp_oracle.anet); rtol, atol)
                 @test is_valid(cp_fl)
                 @test isapprox(cp_fl.psii_fluorescence_yield, FT(cp_oracle.phi_f2); rtol)
@@ -471,7 +542,9 @@ end
         # Sub-unity sum (non-photosynthetic pigment absorption) is valid.
         sub_dual = PrescribedDualExcitation(FT(300), FT(280))
         @test valid_excitation(sub_dual, FT(800))
-        @test is_valid(fluorescence(case.jb_connected, fluorescence_inputs(photo, lit_site, sub_dual)))
+        @test is_valid(fluorescence(
+            case.jb_connected, fluorescence_inputs(photo, lit_site, sub_dual),
+        ))
         # Also supported on FvCB ElectronTransportParameters.
         @test isfinite(photosynthesize(case.fvcb_leaf, lit_site, sub_dual).net_assimilation)
         # Super-PAR sum, wrong FT, non-finite, single-photosystem, and PSII-starved (Phi_P2 > 1) rejected across all entry points.
@@ -484,7 +557,9 @@ end
         @test_throws MethodError biochemical_turnover(photo, lit_site, other_exc)
         @test_throws MethodError oxygen_exchange(case.cyto_leaf, lit_site, other_exc)
         @test_throws MethodError gas_exchange(photo, gas_env, state, case.diffusion, other_exc)
-        @test_throws MethodError assimilation_sensitivity(photo, gas_env, state, case.diffusion, other_exc)
+        @test_throws MethodError assimilation_sensitivity(
+            photo, gas_env, state, case.diffusion, other_exc,
+        )
         @test_throws MethodError equilibrium_gas_exchange(photo, case.cyto_leaf.stomata,
             gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver, other_exc)
         @test_throws MethodError fluorescence_inputs(photo, lit_site, other_exc)
@@ -498,13 +573,23 @@ end
             PrescribedDualExcitation(one(FT), FT(50)),    # PSII-starved far-red (J_P680,avail > Q2)
         )
             @test isnan((@inferred photosynthesize(photo, lit_site, bad_exc)).net_assimilation)
-            @test isnan((@inferred biochemical_turnover(photo, lit_site, bad_exc)).linear_electron_flow)
-            @test isnan((@inferred oxygen_exchange(case.cyto_leaf, lit_site, bad_exc)).gross_production)
-            @test isnan((@inferred gas_exchange(photo, gas_env, state, case.diffusion, bad_exc)).biochemical_co2)
-            @test isnan((@inferred assimilation_sensitivity(photo, gas_env, state, case.diffusion, bad_exc)).dco2_dgs)
+            @test isnan((@inferred biochemical_turnover(
+                photo, lit_site, bad_exc,
+            )).linear_electron_flow)
+            @test isnan((@inferred oxygen_exchange(
+                case.cyto_leaf, lit_site, bad_exc,
+            )).gross_production)
+            @test isnan((@inferred gas_exchange(
+                photo, gas_env, state, case.diffusion, bad_exc,
+            )).biochemical_co2)
+            @test isnan((@inferred assimilation_sensitivity(
+                photo, gas_env, state, case.diffusion, bad_exc,
+            )).dco2_dgs)
             @test (@inferred equilibrium_gas_exchange(photo, case.cyto_leaf.stomata,
                 gas_env, case.diffusion, PrescribedLeafHumidity(), case.solver, bad_exc)).status === EquilibriumInvalidInput
-            bad_fl = @inferred fluorescence(case.jb_connected, fluorescence_inputs(photo, lit_site, bad_exc))
+            bad_fl = @inferred fluorescence(
+                case.jb_connected, fluorescence_inputs(photo, lit_site, bad_exc),
+            )
             @test !is_valid(bad_fl)
         end
         @test_throws MethodError photosynthesize(photo, lit_site, PrescribedPSIIExcitation(FT(300)))
@@ -513,10 +598,12 @@ end
         for scale in (FT(7), FT(1e12))
             p2, p1 = case.jb_connected.psii, case.jb_connected.psi
             scaled_fl = CytochromeFluorescence(;
-                psii = PSIIRateParameters(p2.fluorescence_rate * scale, p2.constitutive_heat_rate * scale,
+                psii = PSIIRateParameters(
+                    p2.fluorescence_rate * scale, p2.constitutive_heat_rate * scale,
                     p2.maximum_photochemical_rate * scale, p2.exciton_transfer_rate * scale,
                     p2.sustained_quenching_rate * scale),
-                psi = PSIRateParameters(p1.fluorescence_rate * scale, p1.constitutive_heat_rate * scale,
+                psi = PSIRateParameters(
+                    p1.fluorescence_rate * scale, p1.constitutive_heat_rate * scale,
                     p1.maximum_photochemical_rate * scale, p1.closed_quenching_rate * scale),
                 yield_tolerance = case.jb_connected.yield_tolerance,
             )
@@ -524,7 +611,7 @@ end
             r_base = fluorescence(case.jb_connected, inp)
             r_scaled = fluorescence(scaled_fl, inp)
             for f in (:psii_photon_flux, :psi_photon_flux, :total_photon_flux,
-                      :psii_fluorescence_yield, :psi_fluorescence_yield, :total_fluorescence_yield, :npq)
+                :psii_fluorescence_yield, :psi_fluorescence_yield, :total_fluorescence_yield, :npq)
                 @test isapprox(getproperty(r_base, f), getproperty(r_scaled, f); rtol)
             end
             @test isapprox(r_base.psii_quenching_rate * scale, r_scaled.psii_quenching_rate; rtol)
@@ -533,11 +620,14 @@ end
         # 7. Boundary roundoff & invalid/incompatible CoupledPhotosystemInputs.
         phi1_max = psi_maximum_photochemical_yield(case.jb_connected)
         phi2_max_half = psii_maximum_photochemical_yield(case.jb_connected, FT(0.5))
-        b_inp = CoupledPhotosystemInputs(one(FT), one(FT), nextfloat(phi2_max_half), nextfloat(phi1_max), FT(0.5))
+        b_inp = CoupledPhotosystemInputs(
+            one(FT), one(FT), nextfloat(phi2_max_half), nextfloat(phi1_max), FT(0.5),
+        )
         b_res = fluorescence(case.jb_connected, b_inp)
         @test is_valid(b_res) && b_res.boundary_roundoff && iszero(b_res.psii_quenching_rate)
         over_inp = CoupledPhotosystemInputs(one(FT), one(FT),
-            nextfloat(phi2_max_half + case.jb_connected.yield_tolerance), phi1_max / FT(2), FT(0.5))
+            nextfloat(phi2_max_half + case.jb_connected.yield_tolerance), phi1_max / FT(2),
+            FT(0.5))
         @test fluorescence(case.jb_connected, over_inp).status === FluorescenceIncompatibleRates
         for bad_inp in (
             CoupledPhotosystemInputs(-one(FT), one(FT), zero(FT), zero(FT), FT(0.5)),
@@ -566,7 +656,7 @@ end
             exchange = gas_exchange(p, gas(t0, ca, o2, pa), state, case.diffusion)
             @test all(isfinite, values(carbon_fluxes(exchange)))
             for bad in ((zero(FT), ca, o2), (FT(-5), ca, o2), (FT(Inf), ca, o2), (FT(NaN), ca, o2),
-                    (t0, -one(FT), o2), (t0, FT(Inf), o2), (t0, ca, -one(FT)), (t0, ca, FT(NaN)))
+                (t0, -one(FT), o2), (t0, FT(Inf), o2), (t0, ca, -one(FT)), (t0, ca, FT(NaN)))
                 @test allnan(photosynthesize(p, site(bad...)))
                 @test allnan(biochemical_turnover(p, site(bad...)))
                 @test allnan(oxygen_exchange(case.cyto_leaf.oxygen, p, site(bad...)))
@@ -575,8 +665,10 @@ end
                 @test allnan(assimilation_sensitivity(p, gas(bad..., pa), state, case.diffusion))
             end
             for (pressure, gs) in ((zero(FT), FT(0.2)), (-one(FT), FT(0.2)), (FT(NaN), FT(0.2)),
-                    (pa, FT(-0.1)), (pa, FT(Inf)), (pa, FT(NaN)))
-                bad_exchange = gas_exchange(p, gas(t0, ca, o2, pressure), StomatalState(gs), case.diffusion)
+                (pa, FT(-0.1)), (pa, FT(Inf)), (pa, FT(NaN)))
+                bad_exchange = gas_exchange(
+                    p, gas(t0, ca, o2, pressure), StomatalState(gs), case.diffusion,
+                )
                 @test allnan(carbon_fluxes(bad_exchange)) && isnan(bad_exchange.surface_co2)
                 @test allnan(assimilation_sensitivity(
                     p, gas(t0, ca, o2, pressure), StomatalState(gs), case.diffusion,
@@ -585,9 +677,12 @@ end
             # R3a (F4): closed stomata in light are a valid sealed-leaf steady state.
             closed = gas_exchange(p, gas(t0, ca, o2, pa), StomatalState(zero(FT)), case.diffusion)
             @test isfinite(closed.biochemical_co2) && closed.conductance == zero(FT)
-            @test all(isfinite, values(assimilation_sensitivity(
-                p, gas(t0, ca, o2, pa), StomatalState(zero(FT)), case.diffusion,
-            )))
+            @test all(
+                isfinite,
+                values(assimilation_sensitivity(
+                    p, gas(t0, ca, o2, pa), StomatalState(zero(FT)), case.diffusion,
+                )),
+            )
         end
     end
 end

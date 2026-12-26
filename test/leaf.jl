@@ -31,14 +31,18 @@ end
                     model.photosynthesis.temperature.ko,
                     model.photosynthesis.temperature.gamma_star)
                     base = law isa PeakedArrhenius ? law.arrhenius : law
-                    @test (@inferred temperature_response(law, base.temperature_ref)) ≈ base.value_ref
+                    @test (@inferred temperature_response(
+                        law, base.temperature_ref,
+                    )) ≈ base.value_ref
                     @test temperature_response(law, base.temperature_ref) isa FT
                 end
             end
 
             @testset "Darkness and compensation point" begin
                 r = biochemical_rates(model.photosynthesis.temperature, env.temperature)
-                dark = LeafEnvironment{FT}(env.temperature, zero(FT), env.biochemical_co2, env.oxygen)
+                dark = LeafEnvironment{FT}(
+                    env.temperature, zero(FT), env.biochemical_co2, env.oxygen,
+                )
                 d = @inferred photosynthesize(model, dark)
                 @test d.electron_transport === zero(FT)
                 @test d.net_assimilation == -r.respiration
@@ -48,10 +52,11 @@ end
                 low = LeafEnvironment{FT}(env.temperature, env.absorbed_par, zero(FT), env.oxygen)
                 @test photosynthesize(model, low).net_assimilation == -r.respiration
                 s = model.photosynthesis
-                signed_model = LeafModel(; photosynthesis = C3Photosynthesis(;
-                    temperature = s.temperature, electron_transport = s.electron_transport,
-                    stoichiometry = s.stoichiometry, limitation = MinimumLimitation(),
-                    assimilation_sign = SignedAssimilation()))
+                signed_model = LeafModel(;
+                    photosynthesis = C3Photosynthesis(;
+                        temperature = s.temperature, electron_transport = s.electron_transport,
+                        stoichiometry = s.stoichiometry, limitation = MinimumLimitation(),
+                        assimilation_sign = SignedAssimilation()))
                 @test photosynthesize(signed_model, low).net_assimilation < -r.respiration
                 @test all(x -> x isa FT, values(@inferred photosynthesize(signed_model, low)))
                 # Dark endpoints do not suppress interior illuminated leaves.
@@ -74,7 +79,8 @@ end
                     @test value ≈ colimit(b, a, quadratic)
                     # Polynomial residual evaluated in high precision and normalized by scale.
                     scale = max(BigFloat(a), BigFloat(b), BigFloat(1))
-                    residual = theta * (BigFloat(value) / scale)^2 -
+                    residual =
+                        theta * (BigFloat(value) / scale)^2 -
                         ((BigFloat(a) + b) / scale) * (BigFloat(value) / scale) +
                         (BigFloat(a) / scale) * (BigFloat(b) / scale)
                     @test abs(residual) <= 16eps(FT)
@@ -106,7 +112,9 @@ end
                     write_tables(directory, curves)
                     @test length(readdir(directory)) == length(curves)
                     for name in keys(curves)
-                        @test countlines(joinpath(directory, name * ".csv")) == length(curves[name]) + 1
+                        @test countlines(joinpath(
+                            directory, name * ".csv",
+                        )) == length(curves[name]) + 1
                     end
                 end
             end

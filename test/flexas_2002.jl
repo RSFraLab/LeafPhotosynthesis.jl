@@ -93,11 +93,16 @@
             by_name = Dict(r.formulation => r for r in form_sum)
             @test by_name["pam2000_combined"].lit_fig2_rmse < FT(0.065)
             @test by_name["pam2000_combined"].inset_rmse < FT(0.045)
-            @test by_name["pam2000_combined"].lit_fig2_rmse < by_name["pam2000_stomatal_only"].lit_fig2_rmse
-            @test by_name["pam2000_combined"].lit_fig2_rmse < by_name["drought_combined"].lit_fig2_rmse
-            @test by_name["pam2000_combined"].lit_fig2_rmse < by_name["cotton_combined"].lit_fig2_rmse
-            @test by_name["pam2000_combined"].lit_fig2_rmse < by_name["pure_psii_combined"].lit_fig2_rmse
-            @test by_name["pam2000_combined"].lit_fig2_rmse < by_name["qt_pam2000_combined"].lit_fig2_rmse
+            @test by_name["pam2000_combined"].lit_fig2_rmse <
+                  by_name["pam2000_stomatal_only"].lit_fig2_rmse
+            @test by_name["pam2000_combined"].lit_fig2_rmse <
+                  by_name["drought_combined"].lit_fig2_rmse
+            @test by_name["pam2000_combined"].lit_fig2_rmse <
+                  by_name["cotton_combined"].lit_fig2_rmse
+            @test by_name["pam2000_combined"].lit_fig2_rmse <
+                  by_name["pure_psii_combined"].lit_fig2_rmse
+            @test by_name["pam2000_combined"].lit_fig2_rmse <
+                  by_name["qt_pam2000_combined"].lit_fig2_rmse
             @test abs(by_name["cotton_combined"].peak_suppression) < FT(0.02)
             @test abs(by_name["drought_combined"].peak_suppression) < FT(0.02)
             @test by_name["pam2000_combined"].peak_suppression > FT(0.20)

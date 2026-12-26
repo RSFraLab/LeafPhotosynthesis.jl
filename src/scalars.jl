@@ -1,7 +1,7 @@
 const UnsupportedDiscreteScalar = Union{Bool, Integer, Rational, AbstractIrrational}
 
-@inline primal_float_type(::Type{T}) where {T<:AbstractFloat} = T
-@inline function primal_float_type(::Type{T}) where {T<:Real}
+@inline primal_float_type(::Type{T}) where {T <: AbstractFloat} = T
+@inline function primal_float_type(::Type{T}) where {T <: Real}
     if fieldcount(T) > 0 && fieldtype(T, 1) <: Real && fieldtype(T, 1) !== T
         return primal_float_type(fieldtype(T, 1))
     end
@@ -9,8 +9,9 @@ const UnsupportedDiscreteScalar = Union{Bool, Integer, Rational, AbstractIrratio
 end
 
 @inline primal_scalar(x::AbstractFloat) = x
-@inline function primal_scalar(x::T) where {T<:Real}
-    if is_continuous_scalar(T) && fieldcount(T) > 0 && fieldtype(T, 1) <: Real && fieldtype(T, 1) !== T
+@inline function primal_scalar(x::T) where {T <: Real}
+    if is_continuous_scalar(T) && fieldcount(T) > 0 && fieldtype(T, 1) <: Real &&
+       fieldtype(T, 1) !== T
         return primal_scalar(getfield(x, 1))
     end
     throw(MethodError(primal_scalar, (x,)))
@@ -25,7 +26,7 @@ end
 @inline exact_zero_scalar(x::AbstractFloat) = iszero(x)
 @inline exact_zero_scalar(x::Real) = iszero(primal_scalar(x)) && has_zero_tangent(x)
 
-@inline is_continuous_scalar(::Type{T}) where {T<:Real} =
+@inline is_continuous_scalar(::Type{T}) where {T <: Real} =
     !(T <: UnsupportedDiscreteScalar) && !(primal_float_type(T) <: UnsupportedDiscreteScalar)
 
 # Every inner constructor of a struct `S` passes its field values through here to `new`,
@@ -33,7 +34,7 @@ end
 # discrete value (an integer, a `Bool`, a rational) may not fill a continuous scalar field,
 # and the components of `S` must share one precision (`constructible`); otherwise the
 # constructor raises a `MethodError`.
-@inline function continuous_fields(::Type{FT}, S, fields::Tuple) where {FT<:Real}
+@inline function continuous_fields(::Type{FT}, S, fields::Tuple) where {FT <: Real}
     is_continuous_scalar(FT) && constructible(S, fields) || throw(MethodError(S, fields))
     return fields
 end
@@ -42,8 +43,9 @@ end
     return fields
 end
 
-@inline compatible_scalar(::Type{A}, ::Type{B}) where {A<:AbstractFloat,B<:AbstractFloat} = A === B
-@inline compatible_scalar(::Type{A}, ::Type{B}) where {A<:Real,B<:Real} =
+@inline compatible_scalar(::Type{A}, ::Type{B}) where {A <: AbstractFloat, B <: AbstractFloat} =
+    A === B
+@inline compatible_scalar(::Type{A}, ::Type{B}) where {A <: Real, B <: Real} =
     is_continuous_scalar(A) && is_continuous_scalar(B) &&
     primal_float_type(A) === primal_float_type(B)
 
@@ -64,7 +66,7 @@ end
 
 # `x`, a struct whose only type parameter is its number type, rebuilt in number type `FT`
 # through its converting constructor `T{FT}(…)`.
-@inline with_precision(::Type{FT}, x::T) where {FT<:Real,T} =
+@inline with_precision(::Type{FT}, x::T) where {FT <: Real, T} =
     Base.typename(T).wrapper{FT}(ntuple(i -> getfield(x, i), Val(fieldcount(T)))...)
 
 # Precision rule. Every continuous scalar reachable from the arguments of an entry point
@@ -83,7 +85,7 @@ function precision_type(::Type{T}) where {T}
     end
     return P
 end
-combined_precision(::Type{A}, ::Type{B}) where {A,B} =
+combined_precision(::Type{A}, ::Type{B}) where {A, B} =
     A === Nothing ? B : B === Nothing ? A : A === B ? A : Missing
 
 @generated function same_precision(args...)
@@ -145,9 +147,9 @@ end
 # `min`, `max` and `clamp` with the branch chosen on primal values, as ForwardDiff 0.10
 # chooses it: at a tie `primal_min` returns its first and `primal_max` its second
 # argument, and `primal_clamp` returns `x`. Plain floats use Base unchanged.
-@inline primal_min(a::T, b::T) where {T<:AbstractFloat} = min(a, b)
-@inline primal_max(a::T, b::T) where {T<:AbstractFloat} = max(a, b)
-@inline primal_clamp(x::T, lo::T, hi::T) where {T<:AbstractFloat} = clamp(x, lo, hi)
+@inline primal_min(a::T, b::T) where {T <: AbstractFloat} = min(a, b)
+@inline primal_max(a::T, b::T) where {T <: AbstractFloat} = max(a, b)
+@inline primal_clamp(x::T, lo::T, hi::T) where {T <: AbstractFloat} = clamp(x, lo, hi)
 @inline function primal_min(a, b)
     S = promote_type(typeof(a), typeof(b))
     pa, pb = primal_scalar(a), primal_scalar(b)
@@ -170,11 +172,11 @@ end
 # field names, order and types.
 @inline result_type(x::Real) = typeof(x)
 @inline result_type(x::NamedTuple) = promote_type(map(result_type, values(x))...)
-@inline typed_result(::Type{FT}, x::Real) where {FT<:Real} = FT(x)
-@inline typed_result(::Type{FT}, x::NamedTuple) where {FT<:Real} =
+@inline typed_result(::Type{FT}, x::Real) where {FT <: Real} = FT(x)
+@inline typed_result(::Type{FT}, x::NamedTuple) where {FT <: Real} =
     map(v -> typed_result(FT, v), x)
-@inline invalid_result(::Type{FT}, ::Real) where {FT<:Real} = FT(NaN)
-@inline invalid_result(::Type{FT}, x::NamedTuple) where {FT<:Real} =
+@inline invalid_result(::Type{FT}, ::Real) where {FT <: Real} = FT(NaN)
+@inline invalid_result(::Type{FT}, x::NamedTuple) where {FT <: Real} =
     map(v -> invalid_result(FT, v), x)
 @inline function checked_result(valid::Bool, x)
     FT = result_type(x)
