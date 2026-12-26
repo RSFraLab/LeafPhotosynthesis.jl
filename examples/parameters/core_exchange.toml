@@ -11,8 +11,8 @@ closing_timescale = 300.0     # s, illustrative
 micromole_to_mole = 1.0e-6    # mol per micromol
 
 [diffusion]
-boundary_co2 = 1.0            # mol CO2 m^-2 leaf s^-1, prescribed
-mesophyll_co2 = 0.2           # mol CO2 m^-2 leaf s^-1, prescribed
+boundary_conductance_co2 = 1.0 # mol CO2 m^-2 leaf s^-1, prescribed
+mesophyll_conductance = 0.2   # mol CO2 m^-2 leaf s^-1, prescribed
 diffusivity_ratio = 1.6       # H2O/CO2 stomatal conductance ratio; Liu et al. Eq. 1 discussion (also the Medlyn ratio)
 mole_to_micromole = 1.0e6     # micromol per mol
 
@@ -33,7 +33,7 @@ dark_absorbed_par = 0.0      # micromol photons m^-2 leaf s^-1, light switched o
 
 # Illustrative independent water boundary; not inferred from CO2 diffusivity.
 [water]
-boundary_water = 1.4         # mol H2O m^-2 leaf s^-1
+boundary_conductance_water = 1.4 # mol H2O m^-2 leaf s^-1
 leaf_to_air_vpd = 1400.0     # Pa; distinct from leaf-surface VPD above
 
 # Explicit numerical choices, validated by the equilibrium test grid.

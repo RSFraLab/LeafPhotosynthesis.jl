@@ -155,8 +155,8 @@ function setup_flexas_2002(
         )
 
     diffusion = SeriesDiffusion{FT}(;
-        boundary_co2 = diff_cfg["boundary_co2"],
-        mesophyll_co2 = diff_cfg["mesophyll_co2"],
+        boundary_conductance_co2 = diff_cfg["boundary_conductance_co2"],
+        mesophyll_conductance = diff_cfg["mesophyll_conductance"],
         diffusivity_ratio = diff_cfg["diffusivity_ratio"],
         mole_to_micromole = diff_cfg["mole_to_micromole"],
     )

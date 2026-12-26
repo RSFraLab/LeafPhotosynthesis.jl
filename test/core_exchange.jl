@@ -72,9 +72,9 @@ end
                 km = BigFloat(r.kc) * (1 + BigFloat(env.oxygen) / BigFloat(r.ko))
                 st = leaf.photosynthesis.stoichiometry
                 g =
-                    inv(inv(BigFloat(diffusion.boundary_co2)) +
+                    inv(inv(BigFloat(diffusion.boundary_conductance_co2)) +
                         BigFloat(diffusion.diffusivity_ratio) / BigFloat(gs) +
-                        inv(BigFloat(diffusion.mesophyll_co2))) *
+                        inv(BigFloat(diffusion.mesophyll_conductance))) *
                     BigFloat(diffusion.mole_to_micromole) / BigFloat(env.pressure)
                 demand(c) =
                     min(BigFloat(r.vcmax) / (c + km),
@@ -94,10 +94,11 @@ end
                     exchange.biochemical_co2, (lo + hi) / 2; rtol = 64eps(FT), atol = tol,
                 )
                 @test isapprox(
-                    diffusion.boundary_co2 * diffusion.mole_to_micromole / env.pressure *
+                    diffusion.boundary_conductance_co2 * diffusion.mole_to_micromole /
+                    env.pressure *
                     (co2 - exchange.surface_co2), exchange.net_assimilation; atol = tol)
                 @test isapprox(
-                    diffusion.mesophyll_co2 * diffusion.mole_to_micromole / env.pressure *
+                    diffusion.mesophyll_conductance * diffusion.mole_to_micromole / env.pressure *
                     (exchange.intercellular_co2 - exchange.biochemical_co2),
                     exchange.net_assimilation; atol = tol)
             end

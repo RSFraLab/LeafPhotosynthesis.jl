@@ -67,14 +67,32 @@ end
         steady = SteadyStateStomata(c.leaf.stomata.target)
         state = StomatalState(FT(0.2))
         invalid = (
-            SeriesDiffusion{FT}(-5.0, d0.mesophyll_co2, d0.diffusivity_ratio, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, -5.0, d0.diffusivity_ratio, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, d0.mesophyll_co2, 0.0, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, d0.mesophyll_co2, -1.0, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, d0.mesophyll_co2, d0.diffusivity_ratio, -1e6),
-            SeriesDiffusion{FT}(0.0, d0.mesophyll_co2, d0.diffusivity_ratio, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, NaN, d0.diffusivity_ratio, d0.mole_to_micromole),
-            SeriesDiffusion{FT}(d0.boundary_co2, d0.mesophyll_co2, Inf, d0.mole_to_micromole),
+            SeriesDiffusion{FT}(
+                -5.0, d0.mesophyll_conductance, d0.diffusivity_ratio, d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, -5.0, d0.diffusivity_ratio, d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, d0.mesophyll_conductance, 0.0, d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, d0.mesophyll_conductance, -1.0,
+                d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, d0.mesophyll_conductance, d0.diffusivity_ratio,
+                -1e6,
+            ),
+            SeriesDiffusion{FT}(
+                0.0, d0.mesophyll_conductance, d0.diffusivity_ratio, d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, NaN, d0.diffusivity_ratio, d0.mole_to_micromole,
+            ),
+            SeriesDiffusion{FT}(
+                d0.boundary_conductance_co2, d0.mesophyll_conductance, Inf, d0.mole_to_micromole,
+            ),
         )
         for d in invalid
             g = gas_exchange(c.photo, c.env, state, d)

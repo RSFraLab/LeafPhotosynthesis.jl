@@ -194,7 +194,8 @@ EquilibriumSolution(
 
 # Domain of the water-vapour boundary rule and solver inputs.
 @inline valid_water_boundary(::PrescribedLeafHumidity) = true
-@inline valid_water_boundary(w::WaterVaporDiffusion) = is_positive_or_inf(w.boundary_water)
+@inline valid_water_boundary(w::WaterVaporDiffusion) =
+    is_positive_or_inf(w.boundary_conductance_water)
 
 @inline closure_coefficients(target, env, d, ::PrescribedLeafHumidity) =
     stomatal_target_coefficients(target, env, d)
@@ -240,11 +241,11 @@ end
     )
     conversion = env.pressure / d.mole_to_micromole
     flux = assimilation * conversion
-    surface = env.ambient_co2 - flux / d.boundary_co2
+    surface = env.ambient_co2 - flux / d.boundary_conductance_co2
     if exceeds(assimilation, zero(assimilation)) && is_at_most(surface, zero(surface))
         # Boundary supply is already insufficient even at infinite stomatal
         # conductance. This is a negative bracket endpoint, never a physical root.
-        resistance = inv(d.boundary_co2) + inv(d.mesophyll_co2)
+        resistance = inv(d.boundary_conductance_co2) + inv(d.mesophyll_conductance)
         residual = env.ambient_co2 - co2 - flux * resistance
         return (;
             residual = S(residual), derivative = S(-one(co2) - slope * conversion * resistance),
@@ -253,7 +254,8 @@ end
     gs, dgs = solve_stomatal_conductance(
         S, base, water, env, g0, coeff, assimilation, slope, surface,
     )
-    resistance = inv(d.boundary_co2) + d.diffusivity_ratio / gs + inv(d.mesophyll_co2)
+    resistance =
+        inv(d.boundary_conductance_co2) + d.diffusivity_ratio / gs + inv(d.mesophyll_conductance)
     residual = env.ambient_co2 - co2 - flux * resistance
     derivative =
         -one(co2) - slope * conversion * resistance + flux * d.diffusivity_ratio * dgs / gs^2
@@ -317,7 +319,8 @@ end
     conductance = OutFT(inv(e.resistance))
     flux_residual = e.residual * conductance * d.mole_to_micromole / env.pressure
     intercellular =
-        co2_s + carbon.net_assimilation * env.pressure / (d.mole_to_micromole * d.mesophyll_co2)
+        co2_s +
+        carbon.net_assimilation * env.pressure / (d.mole_to_micromole * d.mesophyll_conductance)
     exchange = typed_result(
         OutFT,
         exchange_result(
@@ -357,7 +360,7 @@ prescribed leaf temperature and humidity.
   ``D_a = e_i - e_a`` [Pa] and `environment.relative_humidity` is ``h_a = e_a / e_i``
   outside the boundary layer (``e_i`` saturated at leaf temperature, ``e_a`` ambient air).
   Steady water flux through stomata (`g_sw` [mol H₂O m⁻² leaf s⁻¹]) and boundary layer
-  (`g_bw = water.boundary_water` [mol H₂O m⁻² leaf s⁻¹]) in series gives leaf-surface
+  (`g_bw = water.boundary_conductance_water` [mol H₂O m⁻² leaf s⁻¹]) in series gives leaf-surface
   deficit ``D_s = D_a g_{bw} / (g_{sw} + g_{bw})`` and surface relative humidity
   ``h_s = (g_{sw} + g_{bw} h_a) / (g_{sw} + g_{bw})``, solved together with surface CO₂
   ``C_s`` inside the single bracketed solve in `biochemical_co2` (`C_c` [Pa]) without nested
@@ -480,7 +483,8 @@ function equilibrium_gas_exchange(
             OutFT, p, r, electrons, supply, env, d, base, water, coeff, gain_air, solver,
         )
     end
-    resistance0 = inv(d.boundary_co2) + d.diffusivity_ratio / g0 + inv(d.mesophyll_co2)
+    resistance0 =
+        inv(d.boundary_conductance_co2) + d.diffusivity_ratio / g0 + inv(d.mesophyll_conductance)
     if iszero(primal_scalar(electrons)) || iszero(primal_scalar(r.vcmax))
         x = OutFT(env.ambient_co2 +
               r.respiration * env.pressure / d.mole_to_micromole * resistance0)
@@ -823,8 +827,8 @@ end
     exchange = typed_result(
         OutFT,
         exchange_result(
-            carbon, transport, extras, env.ambient_co2 - flux / d.boundary_co2,
-            co2_s + flux / d.mesophyll_co2,
+            carbon, transport, extras, env.ambient_co2 - flux / d.boundary_conductance_co2,
+            co2_s + flux / d.mesophyll_conductance,
             co2_s, closed, -carbon.net_assimilation,
         ),
     )

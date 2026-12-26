@@ -7,13 +7,15 @@ biochemical demand and stomatal conductance state.
 abstract type AbstractLeafDiffusion <: AbstractLeafScalar end
 
 """
-    SeriesDiffusion{FT}(; boundary_co2, mesophyll_co2, diffusivity_ratio, mole_to_micromole)
-    SeriesDiffusion(boundary_co2, mesophyll_co2, diffusivity_ratio, mole_to_micromole)
+    SeriesDiffusion{FT}(; boundary_conductance_co2, mesophyll_conductance, diffusivity_ratio,
+        mole_to_micromole)
+    SeriesDiffusion(boundary_conductance_co2, mesophyll_conductance, diffusivity_ratio,
+        mole_to_micromole)
 
 Parameterize series CO₂ transport across boundary-layer conductance
-`boundary_co2` [mol CO₂ m⁻² leaf s⁻¹], stomatal H₂O conductance (via
+`boundary_conductance_co2` [mol CO₂ m⁻² leaf s⁻¹], stomatal H₂O conductance (via
 `StomatalState` divided by H₂O/CO₂ `diffusivity_ratio`), and mesophyll
-conductance `mesophyll_co2` [mol CO₂ m⁻² leaf s⁻¹], with unit factor
+conductance `mesophyll_conductance` [mol CO₂ m⁻² leaf s⁻¹], with unit factor
 `mole_to_micromole` [μmol mol⁻¹].
 
 `diffusivity_ratio` is the only place the package stores the H₂O/CO₂ ratio of stomatal
@@ -21,16 +23,16 @@ conductances (1.6 for molecular diffusion in air; there is no default): the
 [`Medlyn`](@ref) target reads it from the diffusion passed to [`target_conductance`](@ref),
 [`leaf_tendencies`](@ref) and [`equilibrium_gas_exchange`](@ref).
 
-Passing `Inf` for `boundary_co2` or `mesophyll_co2` removes that resistance. The
+Passing `Inf` for `boundary_conductance_co2` or `mesophyll_conductance` removes that resistance. The
 conductances may vary from leaf to leaf (wind, leaf size), so any value is stored without
 throwing; [`gas_exchange`](@ref), [`assimilation_sensitivity`](@ref) and
-[`equilibrium_gas_exchange`](@ref) share one domain: `boundary_co2 > 0` and
-`mesophyll_co2 > 0` (`Inf` allowed), and finite positive `diffusivity_ratio` and
+[`equilibrium_gas_exchange`](@ref) share one domain: `boundary_conductance_co2 > 0` and
+`mesophyll_conductance > 0` (`Inf` allowed), and finite positive `diffusivity_ratio` and
 `mole_to_micromole`. Outside it they return `NaN` (`EquilibriumInvalidInput`).
 """
 Base.@kwdef struct SeriesDiffusion{FT <: Real} <: AbstractLeafDiffusion
-    boundary_co2::FT
-    mesophyll_co2::FT
+    boundary_conductance_co2::FT
+    mesophyll_conductance::FT
     diffusivity_ratio::FT
     mole_to_micromole::FT
     SeriesDiffusion{FT}(fields::Vararg{Any, 4}) where {FT <: Real} =
@@ -40,12 +42,12 @@ SeriesDiffusion(fields::Vararg{Real, 4}) =
     SeriesDiffusion{scalar_type(SeriesDiffusion, fields...)}(fields...)
 
 """
-    WaterVaporDiffusion(boundary_water)
-    WaterVaporDiffusion{FT}(boundary_water)
-    WaterVaporDiffusion(; boundary_water)
+    WaterVaporDiffusion(boundary_conductance_water)
+    WaterVaporDiffusion{FT}(boundary_conductance_water)
+    WaterVaporDiffusion(; boundary_conductance_water)
 
-Specify leaf boundary-layer H₂O conductance `boundary_water` (`g_bw` [mol H₂O m⁻² leaf s⁻¹],
-`> 0`; `Inf` removes boundary resistance), kept distinct from CO₂ boundary conductance.
+Specify leaf boundary-layer H₂O conductance `boundary_conductance_water` (`g_bw`
+[mol H₂O m⁻² leaf s⁻¹], `> 0`; `Inf` removes boundary resistance), kept distinct from CO₂ boundary conductance.
 
 Passed to [`equilibrium_gas_exchange`](@ref) to couple stomatal conductance with leaf-surface
 humidity across the boundary layer in series with the stomata, and to
@@ -64,7 +66,7 @@ julia> leaf_surface_vpd(WaterVaporDiffusion(1.0), StomatalState(0.25), 1500.0)
 ```
 """
 Base.@kwdef struct WaterVaporDiffusion{FT <: Real} <: AbstractLeafDiffusion
-    boundary_water::FT
+    boundary_conductance_water::FT
     WaterVaporDiffusion{FT}(fields::Vararg{Any, 1}) where {FT <: Real} =
         new{FT}(continuous_fields(FT, WaterVaporDiffusion{FT}, fields)...)
 end
@@ -229,8 +231,8 @@ in the sealed leaf without bound, and every field is `NaN`.
         valid,
         exchange_result(
             carbon, transport, extras,
-            env.ambient_co2 - pressure_flux / d.boundary_co2,
-            co2 + pressure_flux / d.mesophyll_co2,
+            env.ambient_co2 - pressure_flux / d.boundary_conductance_co2,
+            co2 + pressure_flux / d.mesophyll_conductance,
             co2,
             conductance,
             g * (env.ambient_co2 - co2) - carbon.net_assimilation,
@@ -263,18 +265,22 @@ end
 # stomate (`gs = 0`) gives zero, written as gs / (r + gs (1/gb + 1/gm)) so that a dual
 # `gs` carries the one-sided derivative 1/r.
 @inline co2_conductance(d::SeriesDiffusion, gs) =
-    is_zero(gs) ? gs / (d.diffusivity_ratio + gs * (inv(d.boundary_co2) + inv(d.mesophyll_co2))) :
-    inv(inv(d.boundary_co2) + d.diffusivity_ratio / gs + inv(d.mesophyll_co2))
+    is_zero(gs) ?
+    gs / (d.diffusivity_ratio +
+     gs * (inv(d.boundary_conductance_co2) + inv(d.mesophyll_conductance))) :
+    inv(inv(d.boundary_conductance_co2) + d.diffusivity_ratio / gs + inv(d.mesophyll_conductance))
 
 # Total CO₂ conductance per unit stomatal H₂O conductance, G / g_sw, with its limit 1/r at
 # a closed stomate.
 @inline stomatal_conductance_share(d::SeriesDiffusion, gs, conductance) =
-    is_zero(gs) ? inv(d.diffusivity_ratio + gs * (inv(d.boundary_co2) + inv(d.mesophyll_co2))) :
+    is_zero(gs) ?
+    inv(d.diffusivity_ratio +
+        gs * (inv(d.boundary_conductance_co2) + inv(d.mesophyll_conductance))) :
     conductance / gs
 
 # Domain of a series diffusion path, shared by every entry point that uses one.
 @inline valid_diffusion(d::SeriesDiffusion) =
-    is_positive_or_inf(d.boundary_co2) && is_positive_or_inf(d.mesophyll_co2) &&
+    is_positive_or_inf(d.boundary_conductance_co2) && is_positive_or_inf(d.mesophyll_conductance) &&
     is_positive(d.diffusivity_ratio) && is_positive(d.mole_to_micromole)
 
 """
@@ -295,7 +301,7 @@ D_s = e_i - e_s = D_a \\frac{g_{bw}}{g_{sw} + g_{bw}},
 reducing to ``D_a`` as ``g_{bw} → ∞`` or ``g_{sw} = 0``. For
 [`PrescribedLeafHumidity`](@ref), `surface_vpd` is returned unchanged. Negative deficits
 (dew, ``e_a > e_i``) are finite and preserve their sign. Invalid inputs (non-positive or
-`NaN` `boundary_water`, negative or non-finite `conductance`, or non-finite VPD) return
+`NaN` `boundary_conductance_water`, negative or non-finite `conductance`, or non-finite VPD) return
 `NaN`.
 
 # Examples
@@ -309,9 +315,11 @@ julia> leaf_surface_vpd(WaterVaporDiffusion(1.5), StomatalState(0.5), 2000.0)
 @inline function leaf_surface_vpd(water::WaterVaporDiffusion, state::StomatalState, leaf_to_air_vpd)
     require_compatible(leaf_surface_vpd, water, state, leaf_to_air_vpd)
     valid =
-        is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+        is_positive_or_inf(water.boundary_conductance_water) && is_nonnegative(state.conductance) &&
         is_finite(leaf_to_air_vpd)
-    return checked_result(valid, leaf_to_air_vpd / (1 + state.conductance / water.boundary_water))
+    return checked_result(
+        valid, leaf_to_air_vpd / (1 + state.conductance / water.boundary_conductance_water),
+    )
 end
 @inline function leaf_surface_vpd(::PrescribedLeafHumidity, state::StomatalState, surface_vpd)
     require_compatible(leaf_surface_vpd, state, surface_vpd)
@@ -338,7 +346,7 @@ h_s = \\frac{g_{sw} + g_{bw} h_a}{g_{sw} + g_{bw}} = h_a + (1 - h_a)\\frac{g_{sw
 
 reducing to ``h_a`` as ``g_{bw} → ∞`` or ``g_{sw} = 0``. For
 [`PrescribedLeafHumidity`](@ref), `relative_humidity` is returned unchanged. Invalid
-inputs (`relative_humidity` outside `[0, 1]`, non-positive or `NaN` `boundary_water`, or
+inputs (`relative_humidity` outside `[0, 1]`, non-positive or `NaN` `boundary_conductance_water`, or
 negative or non-finite `conductance`) return `NaN`.
 
 # Examples
@@ -354,9 +362,9 @@ julia> leaf_surface_relative_humidity(WaterVaporDiffusion(1.0), StomatalState(1.
 )
     require_compatible(leaf_surface_relative_humidity, water, state, relative_humidity)
     valid =
-        is_positive_or_inf(water.boundary_water) && is_nonnegative(state.conductance) &&
+        is_positive_or_inf(water.boundary_conductance_water) && is_nonnegative(state.conductance) &&
         is_fraction(relative_humidity)
-    ratio = state.conductance / water.boundary_water
+    ratio = state.conductance / water.boundary_conductance_water
     return checked_result(valid, (relative_humidity + ratio) / (1 + ratio))
 end
 @inline function leaf_surface_relative_humidity(

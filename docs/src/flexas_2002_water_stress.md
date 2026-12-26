@@ -351,7 +351,7 @@ were chosen by the author and have no Tempranillo-specific source in this reposi
   `vqmax_severe_floor = 0.85`;
 - ``V_{q\max} = 174\;\mu\mathrm{mol\;e^-\;m^{-2}\;s^{-1}}`` (`site_density = 0.58`
   μmol sites m⁻² at ``k_q = 300\;\mathrm{s^{-1}}``);
-- ``g_m = 0.2\;\mathrm{mol\;CO_2\;m^{-2}\;s^{-1}}`` (`mesophyll_co2 = 0.20`);
+- ``g_m = 0.2\;\mathrm{mol\;CO_2\;m^{-2}\;s^{-1}}`` (`mesophyll_conductance = 0.20`);
 - ``\Gamma_* = 3.70\;\mathrm{Pa}`` at `298.15 K` and `21 kPa` O₂ (`gamma_star_ref_Pa = 3.70`).
 
 The schedule matters: with stomatal diffusion alone the lit Figure 2 RMSE is `0.097` and

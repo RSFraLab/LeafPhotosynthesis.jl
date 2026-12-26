@@ -186,7 +186,7 @@ function check_equilibrium_batches(to_device, synchronize_device, parameter_path
                 ) for (a, e) in zip(actual, expected))
             end
             w = settings["water"]
-            water = WaterVaporDiffusion(w["boundary_water"])
+            water = WaterVaporDiffusion(w["boundary_conductance_water"])
             for target in targets
                 expected_surf = equilibrium_gas_exchange.(
                     Ref(base), Ref(SteadyStateStomata(target)),

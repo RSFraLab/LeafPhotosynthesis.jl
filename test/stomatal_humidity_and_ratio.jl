@@ -89,7 +89,10 @@ end
         cyto = c.stress.cyto_leaf
         target = cyto.stomata.target
         d16 = c.stress.diffusion
-        d14 = SeriesDiffusion(d16.boundary_co2, d16.mesophyll_co2, FT(1.4), d16.mole_to_micromole)
+        d14 = SeriesDiffusion(
+            d16.boundary_conductance_co2, d16.mesophyll_conductance, FT(1.4),
+            d16.mole_to_micromole,
+        )
         drivers = StomatalDrivers{FT}(10.0, 30.0, 101325.0, 0.6, 1200.0)
         # The Medlyn target scales with the diffusion's ratio: (g - g0) ∝ r.
         g16 = target_conductance(target, drivers, d16)
@@ -100,7 +103,10 @@ end
         bb = c.leaf.stomata.target
         @test target_conductance(bb, drivers, d14) === target_conductance(bb, drivers, d16)
         # An invalid ratio is invalid for the law that reads it.
-        dnan = SeriesDiffusion(d16.boundary_co2, d16.mesophyll_co2, FT(NaN), d16.mole_to_micromole)
+        dnan = SeriesDiffusion(
+            d16.boundary_conductance_co2, d16.mesophyll_conductance, FT(NaN),
+            d16.mole_to_micromole,
+        )
         @test isnan(target_conductance(target, drivers, dnan))
         @test isfinite(target_conductance(bb, drivers, dnan))
         # The equilibrium uses the one ratio in the target and in the diffusion path: the
@@ -115,8 +121,9 @@ end
                 rtol = 64eps(FT))
             @test isapprox(
                 x.conductance,
-                inv(inv(d.boundary_co2) + d.diffusivity_ratio / sol.stomatal_conductance +
-                    inv(d.mesophyll_co2)); rtol = 16eps(FT))
+                inv(inv(d.boundary_conductance_co2) +
+                    d.diffusivity_ratio / sol.stomatal_conductance +
+                    inv(d.mesophyll_conductance)); rtol = 16eps(FT))
         end
         @test equilibrium_gas_exchange(
             cyto, c.env, d14, PrescribedLeafHumidity(), c.solver,

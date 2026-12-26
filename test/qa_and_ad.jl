@@ -184,7 +184,8 @@ end
             @test_throws MethodError StomatalState{BT}(0.2)
             @test_throws MethodError SeriesDiffusion(bad, bad, bad, bad)
             @test_throws MethodError SeriesDiffusion(;
-                boundary_co2 = bad, mesophyll_co2 = bad, diffusivity_ratio = bad,
+                boundary_conductance_co2 = bad, mesophyll_conductance = bad,
+                diffusivity_ratio = bad,
                 mole_to_micromole = bad,
             )
             @test_throws MethodError SeriesDiffusion{BT}(1.4, 0.2, 1.6, 1e6)
@@ -258,7 +259,7 @@ end
         @test_throws MethodError ScaledStomatalTarget(med_valid, 0.5f0)
         @test_throws MethodError SeriesDiffusion(1.4f0, 0.1, 1.6, 1e6)
         @test_throws MethodError SeriesDiffusion(;
-            boundary_co2 = 1.4f0, mesophyll_co2 = 0.1, diffusivity_ratio = 1.6,
+            boundary_conductance_co2 = 1.4f0, mesophyll_conductance = 0.1, diffusivity_ratio = 1.6,
             mole_to_micromole = 1e6,
         )
         @test_throws MethodError PSIIRateParameters(0.05f0, 0.55, 4.0, 2.0, 0.0)

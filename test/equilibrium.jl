@@ -25,8 +25,8 @@ function reference_equilibrium(p, target, env, diffusion; fixed_gs = nothing)
     demand = reference_demand(p, env)
     ca, pressure, conversion =
         BigFloat(env.ambient_co2), BigFloat(env.pressure), BigFloat(diffusion.mole_to_micromole)
-    rb, rm, ratio = inv(BigFloat(diffusion.boundary_co2)),
-    inv(BigFloat(diffusion.mesophyll_co2)),
+    rb, rm, ratio = inv(BigFloat(diffusion.boundary_conductance_co2)),
+    inv(BigFloat(diffusion.mesophyll_conductance)),
     BigFloat(diffusion.diffusivity_ratio)
     g0 = isnothing(fixed_gs) ? BigFloat(target.minimum_conductance) : BigFloat(fixed_gs)
     function residual(c)
@@ -106,7 +106,8 @@ end
                     forcing = GasExchangeEnvironment(env.temperature, light, ca, env.oxygen,
                         env.pressure, env.relative_humidity, vpd)
                     diffusion = SeriesDiffusion(
-                        boundary, d.mesophyll_co2, d.diffusivity_ratio, d.mole_to_micromole,
+                        boundary, d.mesophyll_conductance, d.diffusivity_ratio,
+                        d.mole_to_micromole,
                     )
                     steady = SteadyStateStomata(target)
                     result = @inferred equilibrium_gas_exchange(

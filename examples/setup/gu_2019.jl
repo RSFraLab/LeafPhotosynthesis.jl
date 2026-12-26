@@ -86,8 +86,8 @@ function prescribed_electron_flow_exchange(
     # Molar conductance [mol m^-2 s^-1] of a resistance [Pa m^2 s micromol^-1].
     conductance(resistance) = host["pressure_Pa"] / (resistance * host["mole_to_micromole"])
     diffusion = SeriesDiffusion{FT}(;
-        boundary_co2 = FT(Inf),
-        mesophyll_co2 = conductance(f2["wall_resistance"]),
+        boundary_conductance_co2 = FT(Inf),
+        mesophyll_conductance = conductance(f2["wall_resistance"]),
         diffusivity_ratio = host["diffusivity_ratio"],
         mole_to_micromole = host["mole_to_micromole"],
     )

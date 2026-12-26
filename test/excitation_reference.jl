@@ -48,8 +48,8 @@ end
 function excitation_equilibrium_reference(p, target, env, d, q2; fixed_gs = nothing)
     demand=excitation_demand_reference(p, env, q2)
     ca, pressure, conversion=BigFloat.((env.ambient_co2, env.pressure, d.mole_to_micromole))
-    rb, rm, ratio=inv(BigFloat(d.boundary_co2)),
-    inv(BigFloat(d.mesophyll_co2)),
+    rb, rm, ratio=inv(BigFloat(d.boundary_conductance_co2)),
+    inv(BigFloat(d.mesophyll_conductance)),
     BigFloat(d.diffusivity_ratio)
     g0=isnothing(fixed_gs) ? BigFloat(target.minimum_conductance) : BigFloat(fixed_gs)
     function residual(c)

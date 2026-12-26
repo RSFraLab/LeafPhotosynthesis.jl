@@ -197,7 +197,7 @@ end
     @test StomatalState(; conductance = 0.2) === StomatalState(0.2)
     @test StomatalState{Float32}(; conductance = 0.2) === StomatalState(0.2f0)
     @test PrescribedPSIIExcitation(; photons = 100.0) === PrescribedPSIIExcitation(100.0)
-    @test WaterVaporDiffusion(; boundary_water = 1.4) === WaterVaporDiffusion(1.4)
+    @test WaterVaporDiffusion(; boundary_conductance_water = 1.4) === WaterVaporDiffusion(1.4)
     gamma = ConstantResponse(4.0)
     @test PrescribedCompensationPoint(; response = gamma) === PrescribedCompensationPoint(gamma)
     @test OxygenScaledCompensationPoint(; response = gamma, reference_oxygen = 21000.0) ===

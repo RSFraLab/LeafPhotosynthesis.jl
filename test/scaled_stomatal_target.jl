@@ -35,8 +35,8 @@ function reference_scaled_equilibrium_from_demand(
 )
     ca, pressure, conversion =
         BigFloat(env.ambient_co2), BigFloat(env.pressure), BigFloat(diffusion.mole_to_micromole)
-    rb, rm, ratio = inv(BigFloat(diffusion.boundary_co2)),
-    inv(BigFloat(diffusion.mesophyll_co2)),
+    rb, rm, ratio = inv(BigFloat(diffusion.boundary_conductance_co2)),
+    inv(BigFloat(diffusion.mesophyll_conductance)),
     BigFloat(diffusion.diffusivity_ratio)
     inner = target.target
     scale = BigFloat(target.scale)
@@ -534,7 +534,8 @@ end
                     s0, StomatalDrivers{FT}(10.0, 32.0, 101325.0, 0.65, Inf), d,
                 ))
                 dnan = SeriesDiffusion(
-                    d.boundary_co2, d.mesophyll_co2, FT(NaN), d.mole_to_micromole,
+                    d.boundary_conductance_co2, d.mesophyll_conductance, FT(NaN),
+                    d.mole_to_micromole,
                 )
                 @test isnan(target_conductance(s0, drivers, dnan))
                 @test equilibrium_gas_exchange(c.photo, SteadyStateStomata(s0),
@@ -752,7 +753,7 @@ end
 
                     forcing = GasExchangeEnvironment(c.env.temperature, light, ca, c.env.oxygen,
                         c.env.pressure, c.env.relative_humidity, vpd)
-                    diffusion = SeriesDiffusion(boundary, c.diffusion.mesophyll_co2,
+                    diffusion = SeriesDiffusion(boundary, c.diffusion.mesophyll_conductance,
                         c.diffusion.diffusivity_ratio, c.diffusion.mole_to_micromole)
                     res = @inferred equilibrium_gas_exchange(
                         model, steady, forcing, diffusion, PrescribedLeafHumidity(), c.solver,

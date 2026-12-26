@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- **Breaking, names only:** `SeriesDiffusion` has `boundary_conductance_co2` and `mesophyll_conductance`
+  (were `boundary_co2`, `mesophyll_co2`), `WaterVaporDiffusion` has `boundary_conductance_water`
+  (was `boundary_water`).
+
 ## 0.3.0
 
 ### Added

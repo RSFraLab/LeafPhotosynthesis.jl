@@ -89,12 +89,12 @@ positive boundary conductance (`Inf` allowed), positive finite pressure and fini
     require_compatible(transpiration_sensitivity, d, state, leaf_to_air_vpd, pressure)
     gs = state.conductance
     # At a closed stomate g_total / g_sw → 1 / (1 + g_sw / g_bw) = 1.
-    share = is_zero(gs) ? inv(one(gs) + gs / d.boundary_water) : zero(gs)
-    conductance = is_zero(gs) ? gs * share : inv(inv(d.boundary_water) + inv(gs))
+    share = is_zero(gs) ? inv(one(gs) + gs / d.boundary_conductance_water) : zero(gs)
+    conductance = is_zero(gs) ? gs * share : inv(inv(d.boundary_conductance_water) + inv(gs))
     ratio = is_zero(gs) ? share : conductance / gs
     gradient = leaf_to_air_vpd / pressure
     valid =
-        is_nonnegative(gs) && is_positive_or_inf(d.boundary_water) &&
+        is_nonnegative(gs) && is_positive_or_inf(d.boundary_conductance_water) &&
         is_positive(pressure) && is_finite(leaf_to_air_vpd)
     return checked_result(
         valid,

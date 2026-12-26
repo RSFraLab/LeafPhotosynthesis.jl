@@ -21,7 +21,8 @@ function equilibrium_example(::Type{FT}, biochemistry, settings) where {FT}
     carbon = assimilation_sensitivity(steady_leaf.photosynthesis, environment, state, diffusion,
         BroadbandExcitation(), exchange)
     water_settings = settings["water"]
-    water = transpiration_sensitivity(WaterVaporDiffusion(water_settings["boundary_water"]),
+    water = transpiration_sensitivity(
+        WaterVaporDiffusion(water_settings["boundary_conductance_water"]),
         state, water_settings["leaf_to_air_vpd"], environment.pressure)
 
     # Oxygen uses the solved CO₂ concentration inside the leaf.

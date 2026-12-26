@@ -184,8 +184,9 @@ solver. The H₂O/CO₂ ratio of stomatal conductances (1.6) is stored once, as
 `SeriesDiffusion.diffusivity_ratio`: the diffusion path converts the stomatal H₂O
 conductance to CO₂ with it, and the Medlyn law reads it from the same diffusion
 (`target_conductance(target, drivers, diffusion)`), so the two can no longer disagree. The
-boundary-layer conductances for CO₂ (`SeriesDiffusion.boundary_co2`) and water vapour
-(`WaterVaporDiffusion.boundary_water`) are separate inputs; no ratio between them is stored.
+boundary-layer conductances for CO₂ (`SeriesDiffusion.boundary_conductance_co2`) and water
+vapour (`WaterVaporDiffusion.boundary_conductance_water`) are separate inputs; no ratio between
+them is stored.
 
 ## Teaching contract
 

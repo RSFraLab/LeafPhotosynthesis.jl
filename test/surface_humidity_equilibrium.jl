@@ -86,7 +86,7 @@ end
             gs = sol.stomatal_conductance
             flux_pa = x.net_assimilation * env.pressure / d.mole_to_micromole
             @test isapprox(
-                x.surface_co2, env.ambient_co2 - flux_pa / d.boundary_co2; rtol = rt_eq,
+                x.surface_co2, env.ambient_co2 - flux_pa / d.boundary_conductance_co2; rtol = rt_eq,
                 atol = at_pa,
             )
             @test isapprox(
@@ -94,7 +94,8 @@ end
                 rtol = rt_eq, atol = at_pa,
             )
             @test isapprox(
-                x.biochemical_co2, x.intercellular_co2 - flux_pa / d.mesophyll_co2; rtol = rt_eq,
+                x.biochemical_co2, x.intercellular_co2 - flux_pa / d.mesophyll_conductance;
+                rtol = rt_eq,
                 atol = at_pa,
             )
             bio = photosynthesize(
@@ -300,7 +301,8 @@ end
             # Vector of all continuous inputs: [T, PAR, Ca, O2, P, rh, vpd, g_bc, g_m, ratio, g_bw, g0, g1, vpd_floor, beta]
             x0 =
                 [env0.temperature, env0.absorbed_par, env0.ambient_co2, env0.oxygen, env0.pressure,
-                    0.55, 1600.0, d0.boundary_co2, d0.mesophyll_co2, d0.diffusivity_ratio,
+                    0.55, 1600.0, d0.boundary_conductance_co2, d0.mesophyll_conductance,
+                    d0.diffusivity_ratio,
                     0.65, s["minimum_conductance"], s["medlyn_slope"], s["vpd_floor"], 0.7]
 
             function eval_law(law, slv, v)
@@ -339,7 +341,7 @@ end
                     @test all(isfinite, J_ad)
                     @test isapprox(J_ad, J_fd; rtol = 1e-6, atol = 1e-9)
                 end
-                # Active derivative with respect to boundary_water on unfloored branch
+                # Active derivative with respect to boundary_conductance_water on unfloored branch
                 dg_dgb = ForwardDiff.derivative(gb -> begin
                         v = typeof(gb).(x);
                         v[11] = gb;

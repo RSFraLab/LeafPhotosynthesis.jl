@@ -442,7 +442,7 @@ end
     (g0 + k, one(k))
 
 @inline function conductance_at_uptake(::BallBerry, water::WaterVaporDiffusion, air, g0, k)
-    gb, ha = water.boundary_water, air.relative_humidity
+    gb, ha = water.boundary_conductance_water, air.relative_humidity
     is_finite(gb) || return g0 + k * ha, ha
     # x = g_sw - g0 ≥ 0 solves x² + 2 b x - k h = 0, without cancellation for either sign of b.
     b = (g0 + gb - k) / 2
@@ -453,7 +453,7 @@ end
 end
 
 @inline function conductance_at_uptake(p::Medlyn, water::WaterVaporDiffusion, air, g0, k)
-    gb, da = water.boundary_water, air.vpd
+    gb, da = water.boundary_conductance_water, air.vpd
     if !is_finite(gb) || is_at_most(da, p.vpd_floor)
         ψ = medlyn_sensitivity(p, air)
         return g0 + k * ψ, ψ
@@ -481,9 +481,9 @@ with `drivers.relative_humidity` and `drivers.vpd` those of the air outside the 
     water::WaterVaporDiffusion,
 )
     require_compatible(target_conductance, p, d, diffusion, water)
-    S = promote_type(target_scalar_type(p, d, diffusion), typeof(water.boundary_water))
+    S = promote_type(target_scalar_type(p, d, diffusion), typeof(water.boundary_conductance_water))
     valid_stomatal_drivers(p, d) && valid_target_diffusion(p, diffusion) &&
-    is_positive_or_inf(water.boundary_water) || return S(NaN)
+    is_positive_or_inf(water.boundary_conductance_water) || return S(NaN)
     g0, coeff = stomatal_uptake_coefficients(p, d, diffusion)
     exceeds(d.assimilation, zero(d.assimilation)) && !exact_zero_scalar(coeff) || return S(g0)
     return S(first(conductance_at_uptake(

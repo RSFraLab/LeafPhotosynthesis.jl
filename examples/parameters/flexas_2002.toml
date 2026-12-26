@@ -21,7 +21,7 @@
 # No parameter in this file was fitted to the digitized fluorescence points below. These
 # inputs were chosen by the author and have no Tempranillo-specific source in this
 # repository: the [nonstomatal_drought] schedule (56, 4, 0.60, 0.85), site_density
-# (Vqmax = 174), mesophyll_co2 (0.20) and gamma_star_ref_Pa (3.70).
+# (Vqmax = 174), mesophyll_conductance (0.20) and gamma_star_ref_Pa (3.70).
 
 [grapevine_biochemistry]
 vcmax_ref = 96.0                                # micromol CO2 m^-2 leaf s^-1 at 298.15 K (Vitis vinifera cv. Tempranillo; Escalona et al. 1999)
@@ -59,8 +59,8 @@ vcmax_severe_floor = 0.60                       # retained Vcmax fraction under 
 vqmax_severe_floor = 0.85                       # retained Cyt b6f fraction (potted-vine ETR capacity largely preserved; compared with Fig. 1D, not in this repository)
 
 [diffusion]
-boundary_co2 = 2.0                              # mol CO2 m^-2 leaf s^-1 ventilated LI-6400 chamber boundary-layer conductance
-mesophyll_co2 = 0.20                            # mol CO2 m^-2 leaf s^-1 mesophyll conductance; chosen by the author, no Tempranillo-specific source
+boundary_conductance_co2 = 2.0                  # mol CO2 m^-2 leaf s^-1 ventilated LI-6400 chamber boundary-layer conductance
+mesophyll_conductance = 0.20                    # mol CO2 m^-2 leaf s^-1 mesophyll conductance; chosen by the author, no Tempranillo-specific source
 diffusivity_ratio = 1.6                         # g_sw / g_sc molecular diffusivity ratio in air
 mole_to_micromole = 1000000.0                   # micromol mol^-1 unit conversion
 
