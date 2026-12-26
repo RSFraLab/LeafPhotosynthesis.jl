@@ -4,6 +4,7 @@ Read README.md, docs/src/design.md, and docs/dev_notes/session_notes.md before c
 The user explicitly wants a small package, physical organization, easy navigation,
 concrete component types, no embedded scientific constants, and Float32/Float64 support.
 
+- Code follows [docs/STYLE.md](docs/STYLE.md), the style page of all canopy packages, and `.JuliaFormatter.toml` (JuliaFormatter 2.10.1).
 - Organize by biophysical process, never by the layout of Emerald or Photosynthesis.jl.
 - LeafModel composes discrete, concrete types. Keep model choices explicit.
 - Define abstract interfaces at physical component boundaries. Disable optional
