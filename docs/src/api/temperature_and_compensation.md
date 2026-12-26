@@ -30,6 +30,7 @@ LeafPhotosynthesis.temperature_response
 
 ```@docs
 C3TemperatureResponse
+ScaledCapacity
 LeafPhotosynthesis.C3Rates
 CytochromeCapacity
 CytochromeTemperatureResponse

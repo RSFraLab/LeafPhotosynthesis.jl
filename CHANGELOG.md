@@ -9,6 +9,7 @@
   (Ball–Berry) at the leaf surface together with surface CO₂ from the humidity of the air outside
   the boundary layer. `PrescribedLeafHumidity()` takes humidity and deficit as those at the leaf
   surface.
+- `ScaledCapacity(rates, factor)`: the rate laws of a leaf with a multiple of the capacity, for leaves at depth.
 - `leaf_surface_vpd` and `leaf_surface_relative_humidity`.
 - `target_conductance(target, drivers, diffusion, water)` for humidity given outside the boundary layer.
 
@@ -17,7 +18,7 @@
 - **Breaking:** the humidity boundary has no default. Before:
   `equilibrium_gas_exchange(leaf, env, diffusion, solver)`. After, with the same result:
   `equilibrium_gas_exchange(leaf, env, diffusion, PrescribedLeafHumidity(), solver)`.
-- With `WaterVaporDiffusion`, Ball–Berry stomata with `g0 < 0.01` mol H₂O m⁻² leaf s⁻¹ can have
+- With `WaterVaporDiffusion`, Ball–Berry stomata with a small `g0` can have
   several steady states in dry air; the docstring says which one is returned.
 
 ## 0.2.1

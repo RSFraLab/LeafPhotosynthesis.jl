@@ -343,8 +343,8 @@ on the whole gain above ``g_0`` (``α = g_1 u^{-1} P`` for [`BallBerry`](@ref),
 **Number of steady states.** Together with CO₂ diffusion the leaf can have several steady
 states with `WaterVaporDiffusion`: open stomata moisten the leaf surface, which opens them
 further. This was found for Ball–Berry in dry air (``h_a`` below about 0.3) with a minimum
-conductance `g0` below 0.01 mol H₂O m⁻² leaf s⁻¹; with `g0 ≥ 0.01`, and for Medlyn in the
-range of real leaves, every state tried had one. Where several exist, the one that counts is the
+conductance `g0` below 0.01 mol H₂O m⁻² leaf s⁻¹, and rarely, in very dry air, at `g0 = 0.01` (three
+states). For Medlyn in the range of real leaves every state tried had one. Where several exist, the one that counts is the
 one that [`SafeguardedNewton`](@ref) reaches from the middle of the CO₂ bracket, without
 `initial_co2`: it depends on the inputs alone, but it may jump where a pair of steady states
 appears or vanishes, and [`Bisection`](@ref) or a warm start can return another one.

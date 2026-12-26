@@ -12,7 +12,7 @@ module LeafPhotosynthesis
 # What a user writes to build and run a leaf model: components, environments, light
 # inputs, and the entry points.
 export LeafModel, C3Photosynthesis, CytochromePhotosynthesis,
-    ConstantResponse, Arrhenius, PeakedArrhenius, C3TemperatureResponse,
+    ConstantResponse, Arrhenius, PeakedArrhenius, C3TemperatureResponse, ScaledCapacity,
     CytochromeTemperatureResponse, CytochromeCapacity,
     PrescribedCompensationPoint, OxygenScaledCompensationPoint,
     ElectronTransportParameters, CytochromeElectronParameters,

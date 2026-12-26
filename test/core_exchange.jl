@@ -30,6 +30,22 @@ end
         @test exchange_allocations(disabled, env, state, diffusion) == 0
         @test oxygen_exchange(NoOxygenExchange(), OxygenFluxInputs(FT(NaN), FT(NaN), FT(NaN))) === nothing
 
+        @testset "A multiple of the capacity" begin
+            photo = leaf.photosynthesis
+            scaled(s) = C3Photosynthesis(ScaledCapacity(photo.temperature, FT(s)), photo.electron_transport,
+                photo.stoichiometry, photo.limitation, photo.assimilation_sign)
+            half = @inferred biochemical_rates(scaled(0.5).temperature, env.temperature, env.oxygen)
+            whole = biochemical_rates(photo.temperature, env.temperature, env.oxygen)
+            @test (half.vcmax, half.jmax, half.respiration) === (whole.vcmax, whole.jmax, whole.respiration) ./ 2
+            @test (half.kc, half.ko, half.gamma_star) === (whole.kc, whole.ko, whole.gamma_star)
+            respiring(p) = LeafModel(; photosynthesis = p, leaf.stomata, leaf.oxygen)
+            dark = GasExchangeEnvironment(env.temperature, zero(FT), env.ambient_co2, env.oxygen,
+                env.pressure, env.relative_humidity, env.vpd)
+            @test gas_exchange(respiring(scaled(0.5)), dark, state, diffusion).net_assimilation ≈
+                  gas_exchange(leaf, dark, state, diffusion).net_assimilation / 2
+            @test exchange_allocations(respiring(scaled(0.5)), env, state, diffusion) == 0
+        end
+
         @testset "Diffusive supply and biochemical demand" begin
             for co2 in (zero(FT), r.gamma_star / FT(2), r.gamma_star, env.ambient_co2),
                 light in (zero(FT), FT(1), env.absorbed_par), gs in FT.((0.001, 0.02, 0.5))

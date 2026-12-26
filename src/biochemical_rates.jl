@@ -89,3 +89,19 @@ end
 # Γ* of a rate bundle: temperature-only without oxygen, `compensation_point` with it.
 @inline gamma_star_response(law, temperature, ::Nothing) = temperature_response(law, temperature)
 @inline gamma_star_response(law, temperature, oxygen) = compensation_point(law, temperature, oxygen)
+
+"""
+    ScaledCapacity(rates, factor)
+
+The C3 rate laws `rates` of a leaf with `factor` times its capacity [dimensionless]: `vcmax`, `jmax` and the
+respiration that belongs to them are multiplied, `kc`, `ko` and `gamma_star` stay. It takes the place of a
+[`C3TemperatureResponse`](@ref) in [`C3Photosynthesis`](@ref), for example for the leaves at one depth of a canopy.
+"""
+struct ScaledCapacity{R<:AbstractLeafScalar,FT<:Real} <: AbstractLeafScalar
+    rates::R
+    factor::FT
+end
+@inline function biochemical_rates(p::ScaledCapacity, temperature, oxygen = nothing)
+    r, s = biochemical_rates(p.rates, temperature, oxygen), p.factor
+    return C3Rates(s * r.vcmax, s * r.jmax, s * r.respiration, r.kc, r.ko, r.gamma_star)
+end
