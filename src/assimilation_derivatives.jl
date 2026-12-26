@@ -54,7 +54,39 @@ end
 @inline excess_slope(co2, gamma, ::NonnegativeAssimilation) =
     exceeds(co2, gamma) ? one(co2) : zero(co2)
 
+"""
+    assimilation_and_slope(rates, co2, oxygen, electrons, stoichiometry, limitation, assimilation_sign)
+        -> (net_assimilation, slope)
+
+Compute the net assimilation [μmol CO₂ m⁻² leaf s⁻¹] and its derivative with respect to the
+CO₂ where it is fixed, ``∂A_n / ∂C_c`` [μmol CO₂ m⁻² leaf s⁻¹ Pa⁻¹], at fixed leaf temperature,
+O₂ and electron supply.
+
+It serves a solver that looks for `co2`: [`light_supply`](@ref) is called once, this function at
+every step. The domain is not checked; [`photosynthesize`](@ref) does that. At the kinks of
+[`MinimumLimitation`](@ref) and [`NonnegativeAssimilation`](@ref) the slope is a consistent
+one-sided derivative.
+
+# Arguments
+- `rates`, `electrons`: the first two results of [`light_supply`](@ref).
+- `co2`, `oxygen`: partial pressures at the biochemical site [Pa].
+- `stoichiometry`, `limitation`, `assimilation_sign`: the fields of the photosynthesis model.
+
+# Examples
+```jldoctest
+julia> using LeafPhotosynthesis: C3Rates, assimilation_and_slope
+
+julia> rates = C3Rates(60.0, 100.0, 1.0, 40.0, 28000.0, 4.0);
+
+julia> net, slope = assimilation_and_slope(rates, 25.0, 21000.0, 80.0,
+           C3Stoichiometry(4.0, 2.0), MinimumLimitation(), SignedAssimilation());
+
+julia> round.((net, slope); digits = 3)
+(11.727, 0.22)
+```
+"""
 @inline function assimilation_and_slope(r, co2, oxygen, electrons, s, limitation, assimilation_sign)
+    require_compatible(assimilation_and_slope, r, co2, oxygen, electrons, s, limitation)
     capacity, derivative = capacity_and_slope(r, co2, oxygen, electrons, s, limitation)
     excess = co2_excess(co2, r.gamma_star, assimilation_sign)
     return capacity * excess - r.respiration,
@@ -69,11 +101,10 @@ net assimilation with respect to biochemical-site CO₂ at fixed leaf temperatur
 O₂, and available electron supply.
 
 At [`MinimumLimitation`](@ref) or [`NonnegativeAssimilation`](@ref) kinks, return
-a consistent one-sided derivative.
+a consistent one-sided derivative. [`assimilation_and_slope`](@ref) also returns the assimilation.
 """
 @inline function carbon_assimilation_derivative(
     r, co2, oxygen, electrons, s, limitation, assimilation_sign,
 )
-    require_compatible(carbon_assimilation_derivative, r, co2, oxygen, electrons, s, limitation)
     return last(assimilation_and_slope(r, co2, oxygen, electrons, s, limitation, assimilation_sign))
 end

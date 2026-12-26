@@ -42,6 +42,7 @@ NonnegativeAssimilation
 ## Carbon Demand & Realized Biochemical Turnover
 
 ```@docs
+LeafPhotosynthesis.light_supply
 LeafPhotosynthesis.carbon_assimilation
 biochemical_turnover
 ```

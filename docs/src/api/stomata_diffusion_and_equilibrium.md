@@ -69,6 +69,7 @@ equilibrium_gas_exchange
 ## Fixed-Temperature Gas-Exchange Sensitivities
 
 ```@docs
+LeafPhotosynthesis.assimilation_and_slope
 LeafPhotosynthesis.carbon_assimilation_derivative
 assimilation_sensitivity
 transpiration_sensitivity

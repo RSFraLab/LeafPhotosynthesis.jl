@@ -1,3 +1,6 @@
+using ForwardDiff
+using LeafPhotosynthesis: light_supply, assimilation_and_slope
+
 # Minimal standalone dual number to verify temperature AD propagation through ConstantResponse.
 struct CytoTestDual{T <: AbstractFloat} <: Real
     v::T
@@ -684,5 +687,36 @@ end
                 )),
             )
         end
+    end
+end
+
+parts_of_the_leaf(p, site) = begin
+    rates, electrons, _ = light_supply(p, site, BroadbandExcitation())
+    return assimilation_and_slope(rates, site.biochemical_co2, site.oxygen, electrons,
+        p.stoichiometry, p.limitation, p.assimilation_sign)
+end
+allocated_parts(p, site) = @allocated parts_of_the_leaf(p, site)
+
+@testset "Light supply, then assimilation and slope, are the parts of photosynthesize" begin
+    for FT in (Float32, Float64)
+        case = setup_cytochrome_stress(FT)
+        x = case.settings["experiment"]
+        site(co2) = LeafEnvironment(
+            promote(x["temperature_K"], x["high_light_par"], co2, x["oxygen_Pa"])...,
+        )
+        whole(p, co2) = photosynthesize(p, site(co2)).net_assimilation
+        for p in (case.fvcb_leaf.photosynthesis, case.cyto_leaf.photosynthesis)
+            for co2 in FT.((3, 15, 60))   # below the compensation point, limited by Rubisco, by light
+                net, slope = @inferred parts_of_the_leaf(p, site(co2))
+                @test net ≈ whole(p, co2) rtol = 8eps(FT)
+                @test slope ≈ ForwardDiff.derivative(c -> whole(p, c), co2) rtol = 64eps(FT)
+            end
+            @test iszero(allocated_parts(p, site(FT(15))))
+        end
+        Other = FT === Float32 ? Float64 : Float32
+        p = case.fvcb_leaf.photosynthesis
+        rates, electrons, _ = light_supply(p, site(FT(15)), BroadbandExcitation())
+        @test_throws MethodError assimilation_and_slope(rates, Other(15), x["oxygen_Pa"],
+            electrons, p.stoichiometry, p.limitation, p.assimilation_sign)
     end
 end

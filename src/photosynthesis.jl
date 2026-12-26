@@ -16,8 +16,9 @@ electron supply with carbon co-limitation `L` ([`AbstractColimitation`](@ref)) a
 leaf entry points [`photosynthesize`](@ref), [`biochemical_turnover`](@ref),
 [`gas_exchange`](@ref), [`equilibrium_gas_exchange`](@ref),
 [`assimilation_sensitivity`](@ref) and the coupled [`oxygen_exchange`](@ref) are written
-once for this supertype. The methods through which they reach a subtype are internal, not
-an extension interface: a new electron-supply model is added inside the package.
+once for this supertype. Of the methods through which they reach a subtype,
+[`light_supply`](@ref) and [`assimilation_and_slope`](@ref) may be called; none is an
+extension interface: a new electron-supply model is added inside the package.
 """
 abstract type AbstractC3Photosynthesis{L <: AbstractColimitation, C <: AbstractAssimilationSign} <:
               AbstractPhotosynthesis end
@@ -100,7 +101,7 @@ LeafEnvironment(fields::Vararg{Real, 4}) =
     valid_excitation(excitation, env.absorbed_par) && valid_site(env) &&
     valid_biochemistry(p, rates)
 
-# Internal interface between the generic leaf entry points and a subtype of
+# Interface between the generic leaf entry points and a subtype of
 # `AbstractC3Photosynthesis`. A subtype has the fields `temperature`, `electron_transport`,
 # `stoichiometry`, `limitation::L` and `assimilation_sign::C` and implements:
 # - `light_supply(p, environment, excitation) -> (rates, electrons, supply)`: kinetic rates at
@@ -118,6 +119,22 @@ LeafEnvironment(fields::Vararg{Real, 4}) =
 #   `turnover_electron_flows(p, turnover)` for the flows `oxygen_exchange` reports.
 # The electron demand is linear in C_c for both models, but the two forms round differently
 # (e (C + a Γ*) against c₁ C + c₂ Γ*), so they are not merged into one cost hook.
+"""
+    light_supply(photosynthesis, environment, excitation) -> (rates, electrons, supply)
+
+Compute what assimilation needs of temperature, O₂ and light, which does not depend on CO₂.
+
+Return the kinetic `rates` at leaf temperature ([`C3Rates`](@ref) or [`CytochromeRates`](@ref)),
+the flux of `electrons` that limits carbon [μmol e⁻ m⁻² leaf s⁻¹], for
+[`CytochromePhotosynthesis`](@ref) that through photosystem I, and a `NamedTuple` with all
+quantities of the `supply`. [`assimilation_and_slope`](@ref) takes the first two. The domain is
+not checked; [`photosynthesize`](@ref) does that.
+
+# Arguments
+- `photosynthesis`: a [`C3Photosynthesis`](@ref) or [`CytochromePhotosynthesis`](@ref).
+- `environment`: a [`LeafEnvironment`](@ref) or [`GasExchangeEnvironment`](@ref); its CO₂ is not read.
+- `excitation`: an [`AbstractExcitation`](@ref), such as [`BroadbandExcitation`](@ref).
+"""
 @inline function light_supply(p::C3Photosynthesis, env, excitation)
     rates = biochemical_rates(p.temperature, env.temperature, env.oxygen)
     electrons = electron_transport(p.electron_transport, env.absorbed_par, rates.jmax, excitation)

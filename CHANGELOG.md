@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+### Added
+
+- `light_supply` and `assimilation_and_slope` are public, for solvers outside the package that
+  look for the CO₂ inside the leaf: the first computes once what does not depend on CO₂, the
+  second the net assimilation and its derivative for each CO₂. Results are unchanged.
+
 ## 0.4.0
 
 - **Breaking, names only:** `SeriesDiffusion` has `boundary_conductance_co2` and `mesophyll_conductance`
