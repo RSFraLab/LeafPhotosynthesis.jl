@@ -27,12 +27,14 @@ takes them as those outside the boundary layer and solves the surface deficit
 `Ds = Da g_bw / (gs + g_bw)` or humidity `hs = (gs + g_bw ha) / (gs + g_bw)` with `gs`, in closed form
 at each trial `Cc`. The docstring of `equilibrium_gas_exchange` says when this has several solutions.
 
-`gain` [Pa mol H₂O (μmol CO₂)⁻¹] is assembled once from the chosen Ball–Berry/Medlyn law
+`gain` [Pa mol H₂O (μmol CO₂)⁻¹] is assembled from the chosen Ball–Berry/Medlyn law
 (or its gain-scaled `ScaledStomatalTarget(target, scale)` wrapper, which multiplies `gain`
 by the dimensionless factor `scale = β ∈ [0, 1]`, such as a hydraulic water-stress factor)
 and the relative humidity (Ball–Berry) or VPD (Medlyn) at the leaf surface, including the `u⁻¹ P` factor
 converting leaf-surface mole fraction `χ_s = C_s / P` to `C_s`; each law checks only the
-driver it reads. The unscaled `gain` times `max(A(Cc), 0)` (the product the law forms, in
+driver it reads. With `PrescribedLeafHumidity` this is done once per solve; with
+`WaterVaporDiffusion` the humidity at the surface, and with it `gain`, belongs to the trial `Cc`.
+The unscaled `gain` times `max(A(Cc), 0)` (the product the law forms, in
 the law's units) must be finite: inside that domain the same shared gain definition serves
 both `target_conductance` and the coupled solver (with a plain floating-point `scale = 1`
 bitwise identical to the unwrapped target; a `scale` carried as a `Dual`, even with zero

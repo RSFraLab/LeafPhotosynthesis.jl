@@ -8,7 +8,8 @@ Gas-exchange components separate stomatal target laws (`BallBerry`, `Medlyn`,
 `ScaledStomatalTarget`) and
 time-evolution semantics (`SteadyStateStomata`, `PrognosticStomata`,
 `NoStomatalDynamics`) from boundary+stomatal series diffusion (`SeriesDiffusion`,
-`WaterVaporDiffusion`), safeguarded scalar ``A\text{–}C_i\text{–}g_{sw}``
+`WaterVaporDiffusion`), the place where humidity is given (outside the boundary layer with
+`WaterVaporDiffusion`, at the leaf surface with `PrescribedLeafHumidity`), safeguarded scalar ``A\text{–}C_i\text{–}g_{sw}``
 equilibrium root-finding (`Bisection`, `SafeguardedNewton`, `EquilibriumSolver`),
 analytic fixed-temperature gas-exchange sensitivities, and explicit gross/net O₂
 budgets (`CoreOxygenExchange`, `NoOxygenExchange`).
@@ -40,6 +41,9 @@ LeafPhotosynthesis.stomatal_tendency
 LeafPhotosynthesis.AbstractLeafDiffusion
 SeriesDiffusion
 WaterVaporDiffusion
+PrescribedLeafHumidity
+LeafPhotosynthesis.leaf_surface_vpd
+LeafPhotosynthesis.leaf_surface_relative_humidity
 gas_exchange
 leaf_tendencies
 ```
