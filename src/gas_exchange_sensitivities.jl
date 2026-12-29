@@ -12,7 +12,8 @@ Return `(; dco2_dgs, dnet_assimilation_dgs)` in units of Pa (mol H₂O m⁻² s�
 [`gas_exchange`](@ref) result or an [`EquilibriumSolution`](@ref), whose `exchange` is used)
 is reused and must come from the same inputs and
 `excitation`: an `exchange` whose net assimilation differs from the biochemistry evaluated
-with `excitation` at its `biochemical_co2`, or whose total conductance is not that of `state`
+with `excitation` at its `biochemical_co2` or from the supply of CO₂ out of the air of `environment`,
+or whose total conductance is not that of `state`
 (for an `EquilibriumSolution`, `state` must hold its `stomatal_conductance`), gives `NaN` in
 every field. With ``g`` the total CO₂ supply conductance,
 ``∂C_c/∂g_{sw} = (∂g/∂g_{sw}) (C_a - C_c) / (∂A_n/∂C_c + g)``.
@@ -47,7 +48,9 @@ limit, with ``∂g/∂g_{sw} → u / (r P)``.
         valid_co2 && valid_excitation(excitation, env.absorbed_par) &&
         isfinite(co2) && valid_diffusion(d) && valid_exchange_inputs(env, state, supply_slope) &&
         valid_biochemistry(p, r) &&
-        reused_exchange_matches(x, net, r.respiration, co2_conductance(d, state.conductance))
+        reused_exchange_matches(
+            x, net, supply_slope * (env.ambient_co2 - co2), r.respiration, co2_conductance(d, state.conductance),
+        )
     return checked_result(valid, (; dco2_dgs, dnet_assimilation_dgs = slope * dco2_dgs))
 end
 
@@ -56,14 +59,16 @@ end
 
 # The formula holds only at a root of the system that `exchange` solved: its net
 # assimilation must be the biochemistry evaluated with the passed excitation at its
-# `biochemical_co2`, and its total conductance the one of `state` and the diffusion path.
-# Both are recomputed bit for bit by consistent inputs; the tolerance √ε only absorbs a
-# precomputed exchange evaluated through another but equivalent path.
-@inline function reused_exchange_matches(exchange, net, respiration, conductance)
+# `biochemical_co2` and the `supplied` CO₂ of the passed air, and its total conductance the one of
+# `state` and the diffusion path. Consistent inputs recompute the first and the last bit for bit; the
+# tolerance √ε absorbs a precomputed exchange evaluated through another but equivalent path, and
+# what the solver leaves between supply and uptake.
+@inline function reused_exchange_matches(exchange, net, supplied, respiration, conductance)
     tolerance = sqrt(eps(primal_float_type(typeof(net))))
     a, a_ex = exchange.net_assimilation, net
     g, g_ex = conductance, exchange.conductance
     return is_at_most(abs(a - a_ex), tolerance * (abs(a) + abs(a_ex) + abs(respiration))) &&
+           is_at_most(abs(supplied - a), tolerance * (abs(a) + abs(supplied) + abs(respiration))) &&
            is_at_most(abs(g - g_ex), tolerance * (abs(g) + abs(g_ex)))
 end
 

@@ -339,6 +339,12 @@ end
             BroadbandExcitation(),
             old,
         )==assimilation_sensitivity(p, env, case.state, case.diffusion, BroadbandExcitation())
+        # An exchange with other air is not a solution for this one.
+        other_air = GasExchangeEnvironment(map(fieldnames(typeof(env))) do name
+            name === :ambient_co2 ? FT(1.5) * env.ambient_co2 : getfield(env, name)
+        end...)
+        @test all(isnan, values(assimilation_sensitivity(
+            p, other_air, case.state, case.diffusion, BroadbandExcitation(), old)))
     end
 end
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+### Fixed
+
+- `assimilation_sensitivity` with a precomputed `exchange` gives `NaN` where that exchange belongs to other air: it
+  compares the uptake with the supply of CO₂ too. A change of `ambient_co2` alone went unnoticed before.
+
 ## 0.4.1
 
 ### Added
