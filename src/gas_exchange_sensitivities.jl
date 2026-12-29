@@ -49,7 +49,8 @@ limit, with ``∂g/∂g_{sw} → u / (r P)``.
         isfinite(co2) && valid_diffusion(d) && valid_exchange_inputs(env, state, supply_slope) &&
         valid_biochemistry(p, r) &&
         reused_exchange_matches(
-            x, net, supply_slope * (env.ambient_co2 - co2), r.respiration, co2_conductance(d, state.conductance),
+            x, net, supply_slope * env.ambient_co2, supply_slope * co2, r.respiration,
+            co2_conductance(d, state.conductance),
         )
     return checked_result(valid, (; dco2_dgs, dnet_assimilation_dgs = slope * dco2_dgs))
 end
@@ -59,16 +60,20 @@ end
 
 # The formula holds only at a root of the system that `exchange` solved: its net
 # assimilation must be the biochemistry evaluated with the passed excitation at its
-# `biochemical_co2` and the `supplied` CO₂ of the passed air, and its total conductance the one of
-# `state` and the diffusion path. Consistent inputs recompute the first and the last bit for bit; the
-# tolerance √ε absorbs a precomputed exchange evaluated through another but equivalent path, and
-# what the solver leaves between supply and uptake.
-@inline function reused_exchange_matches(exchange, net, supplied, respiration, conductance)
+# `biochemical_co2`, its supply of CO₂ (`inflow` less `outflow`) with the passed air that uptake and
+# the residual which the solver has left, and its total conductance the one of `state` and the
+# diffusion path. All are recomputed bit for bit by consistent inputs; the tolerance √ε only absorbs a
+# precomputed exchange evaluated through another but equivalent path.
+@inline function reused_exchange_matches(exchange, net, inflow, outflow, respiration, conductance)
     tolerance = sqrt(eps(primal_float_type(typeof(net))))
     a, a_ex = exchange.net_assimilation, net
     g, g_ex = conductance, exchange.conductance
     return is_at_most(abs(a - a_ex), tolerance * (abs(a) + abs(a_ex) + abs(respiration))) &&
-           is_at_most(abs(supplied - a), tolerance * (abs(a) + abs(supplied) + abs(respiration))) &&
+           is_at_most(
+               abs(inflow - outflow - a - exchange.diffusion_residual),
+               tolerance * (abs(a) + abs(inflow - outflow) + abs(respiration)) +
+               tolerance^2 * (abs(inflow) + abs(outflow)),
+           ) &&
            is_at_most(abs(g - g_ex), tolerance * (abs(g) + abs(g_ex)))
 end
 

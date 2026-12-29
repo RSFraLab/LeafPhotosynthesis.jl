@@ -345,6 +345,16 @@ end
         end...)
         @test all(isnan, values(assimilation_sensitivity(
             p, other_air, case.state, case.diffusion, BroadbandExcitation(), old)))
+        # What a coarse solver has left between supply and uptake is no such sign.
+        left = FT(0.1)
+        coarse = merge(old, (; diffusion_residual = old.diffusion_residual + left))
+        conversion = case.diffusion.mole_to_micromole / env.pressure
+        air = GasExchangeEnvironment(map(fieldnames(typeof(env))) do name
+            name === :ambient_co2 ? env.ambient_co2 + left / (old.conductance * conversion) :
+            getfield(env, name)
+        end...)
+        @test all(isfinite, values(assimilation_sensitivity(
+            p, air, case.state, case.diffusion, BroadbandExcitation(), coarse)))
     end
 end
 
